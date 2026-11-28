@@ -38,7 +38,11 @@ export async function runScheduledReconciliation(): Promise<{ companies: number;
       logger.error('[reconciliation-scheduler] points expiry failed for a company', { company_id: company.id, ...errorMeta(e) });
     }
     try {
-      const result = await runReconciliation(company.id, 'nightly', 'system:scheduler');
+      // No initiating user: reconciliation_runs.initiated_by is a foreign key
+      // to users, and 'system:scheduler' is not a user, so every scheduled
+      // run failed on insert and none was ever recorded. NULL is the
+      // column's "system-initiated" value.
+      const result = await runReconciliation(company.id, 'nightly');
       totalFindings += result.findings.length;
     } catch (e) {
       logger.error('[reconciliation-scheduler] failed for a company', { company_id: company.id, ...errorMeta(e) });
