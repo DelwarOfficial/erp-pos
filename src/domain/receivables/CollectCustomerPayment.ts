@@ -108,9 +108,21 @@ export async function collectCustomerPayment(
   const policies = await tx.accountingPolicy.findUnique({ where: { companyId: input.companyId }, select: { arAccountId: true } });
   if (!policies) throw new DomainError('VALIDATION_FAILED', 'Accounting policies are not configured', {}, 409);
 
-  const open = (await installmentBalances(tx, input.companyId, { customerId: input.customerId, saleIds: input.saleIds }))
+  const balances = (await installmentBalances(tx, input.companyId, { customerId: input.customerId, saleIds: input.saleIds }))
     .filter(b => b.outstanding.gt(0));
-  const owed = open.reduce((sum, b) => sum.plus(b.outstanding), new Prisma.Decimal(0));
+  // The collection is in BDT; an installment is in its sale's currency.
+  // Compare and apply in BDT at the rate each sale recorded, then record each
+  // installment's share back in its own currency (৳12,000 at 120 pays $100,
+  // not $12,000). BDT sales are at rate 1, so nothing changes for them.
+  const rates = new Map((balances.length ? await tx.sale.findMany({
+    where: { companyId: input.companyId, id: { in: [...new Set(balances.map(b => b.saleId))] } },
+    select: { id: true, exchangeRate: true },
+  }) : []).map(s => [s.id, new Prisma.Decimal(s.exchangeRate)]));
+  const open = balances.map(b => {
+    const rate = rates.get(b.saleId) ?? new Prisma.Decimal(1);
+    return { ...b, rate, outstandingBase: b.outstanding.mul(rate).toDecimalPlaces(2) };
+  });
+  const owed = open.reduce((sum, b) => sum.plus(b.outstandingBase), new Prisma.Decimal(0));
   if (owed.isZero()) throw new DomainError('VALIDATION_FAILED', 'Nothing is outstanding for this customer', {}, 409);
   if (amount.gt(owed)) {
     throw new DomainError('VALIDATION_FAILED',
@@ -119,12 +131,15 @@ export async function collectCustomerPayment(
   }
 
   // Oldest due first.
-  const plan: Array<{ balance: (typeof open)[number]; applied: Prisma.Decimal }> = [];
+  // `applied` is BDT; `appliedOwn` is the same in the sale's currency (the
+  // whole outstanding when it pays the installment off, so no rounding is left).
+  const plan: Array<{ balance: (typeof open)[number]; applied: Prisma.Decimal; appliedOwn: Prisma.Decimal }> = [];
   let left = amount;
   for (const balance of open) {
     if (left.isZero()) break;
-    const applied = Prisma.Decimal.min(left, balance.outstanding);
-    plan.push({ balance, applied });
+    const applied = Prisma.Decimal.min(left, balance.outstandingBase);
+    const appliedOwn = applied.eq(balance.outstandingBase) ? balance.outstanding : applied.div(balance.rate).toDecimalPlaces(2);
+    plan.push({ balance, applied, appliedOwn });
     left = left.minus(applied);
   }
 
@@ -151,16 +166,16 @@ export async function collectCustomerPayment(
       sourceType: 'payment', sourceId: payment.id, correlationId, occurredAt: new Date() },
   });
   let lineNo = 1;
-  for (const { balance, applied } of plan) {
+  for (const { balance, applied, appliedOwn } of plan) {
     const allocation = await tx.paymentAllocation.create({
       data: {
         companyId: input.companyId, paymentId: payment.id, eventId, eventLineNo: lineNo++,
         saleId: balance.saleId, allocationSource: 'direct',
-        allocatedAmount: applied, allocatedBaseAmount: applied, createdBy: input.collectedBy,
+        allocatedAmount: appliedOwn, allocatedBaseAmount: applied, createdBy: input.collectedBy,
       },
     });
     await tx.installmentAllocation.create({
-      data: { companyId: input.companyId, installmentId: balance.installmentId, paymentAllocationId: allocation.id, allocatedAmount: applied },
+      data: { companyId: input.companyId, installmentId: balance.installmentId, paymentAllocationId: allocation.id, allocatedAmount: appliedOwn },
     });
   }
 
@@ -194,9 +209,9 @@ export async function collectCustomerPayment(
 
   return {
     paymentId: payment.id, referenceNo, amount: amount.toFixed(2),
-    applied: plan.map(({ balance, applied }) => ({
+    applied: plan.map(({ balance, applied, appliedOwn }) => ({
       saleId: balance.saleId, saleReferenceNo: balance.saleReferenceNo, installmentId: balance.installmentId,
-      installmentNo: balance.installmentNo, amount: applied.toFixed(2), remaining: balance.outstanding.minus(applied).toFixed(2),
+      installmentNo: balance.installmentNo, amount: applied.toFixed(2), remaining: balance.outstanding.minus(appliedOwn).toFixed(2),
     })),
     customerOutstanding: owed.minus(amount).toFixed(2),
   };

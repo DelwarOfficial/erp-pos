@@ -407,7 +407,14 @@ export async function postSale(
     // till -- which barred every returning customer from credit.
     const today = localDate(companyTimezone);
     const balances = await installmentBalances(tx, input.companyId, { customerId: input.customerId });
-    const currentAR = balances.reduce((sum, b) => sum.plus(b.outstanding), new Prisma.Decimal(0));
+    // The limit is in BDT; installments are in their own sale's currency.
+    // Convert each at the rate its sale recorded before adding them up (a
+    // ৳20,000 limit must not admit $1,000 of credit). BDT sales are at rate 1.
+    const saleRates = new Map((balances.length ? await tx.sale.findMany({
+      where: { companyId: input.companyId, id: { in: [...new Set(balances.map(b => b.saleId))] } },
+      select: { id: true, exchangeRate: true },
+    }) : []).map(s => [s.id, new Prisma.Decimal(s.exchangeRate)]));
+    const currentAR = balances.reduce((sum, b) => sum.plus(b.outstanding.mul(saleRates.get(b.saleId) ?? 1)), new Prisma.Decimal(0));
     const overdue = balances.find(b => b.outstanding.gt(0) && isoFromDate(b.dueDate) < today);
     if (overdue) {
       throw new DomainError(
@@ -419,11 +426,12 @@ export async function postSale(
     }
 
     // Check credit limit: current AR + new unpaid amount must not exceed credit limit
-    const newExposure = unpaidAmount.plus(currentAR);
+    const unpaidBase = unpaidAmount.mul(input.exchangeRate);
+    const newExposure = unpaidBase.plus(currentAR);
     if (newExposure.gt(creditLimit)) {
       throw new DomainError(
         'CREDIT_LIMIT_EXCEEDED',
-        `Credit limit exceeded for customer ${customer.name}: current AR = ৳${currentAR.toFixed(2)}, this sale unpaid = ৳${unpaidAmount.toFixed(2)}, total exposure = ৳${newExposure.toFixed(2)}, credit limit = ৳${creditLimit.toFixed(2)}`,
+        `Credit limit exceeded for customer ${customer.name}: current AR = ৳${currentAR.toFixed(2)}, this sale unpaid = ৳${unpaidBase.toFixed(2)}, total exposure = ৳${newExposure.toFixed(2)}, credit limit = ৳${creditLimit.toFixed(2)}`,
         {
           customer_id: input.customerId,
           current_ar: currentAR.toFixed(2),

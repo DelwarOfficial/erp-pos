@@ -371,16 +371,24 @@ export async function postSaleReturn(
   }
 
   if (totalCredit.gt(0)) {
+    // Journal lines are in BDT. A foreign-currency sale's return amounts are
+    // in the sale's currency, so convert at the rate the sale recorded (a $100
+    // return at 120 credits 12,000, not 100). The credit line is the sum of the
+    // converted debits, so rounding cannot unbalance the entry. At rate 1 the
+    // amounts are unchanged.
+    const rate = new Prisma.Decimal(sale.exchangeRate);
+    const toBase = (amount: Prisma.Decimal) => (rate.eq(1) ? amount : amount.mul(rate).toDecimalPlaces(2));
     const creditLines: JournalLineInput[] = [
-      { chartOfAccountId: policies.salesRevenueAccountId, debit: netCredit, credit: 0,
+      { chartOfAccountId: policies.salesRevenueAccountId, debit: toBase(netCredit), credit: 0,
         branchId: input.branchId, memo: `Sales return ${referenceNo}` },
     ];
     for (const [chartOfAccountId, amount] of taxCreditByAccount) {
       if (amount.isZero()) continue;
-      creditLines.push({ chartOfAccountId, debit: amount, credit: 0,
+      creditLines.push({ chartOfAccountId, debit: toBase(amount), credit: 0,
         branchId: input.branchId, memo: `Output tax reversed ${referenceNo}` });
     }
-    creditLines.push({ chartOfAccountId: policies.arAccountId, debit: 0, credit: totalCredit,
+    const baseCredit = creditLines.reduce((sum, l) => sum.plus(l.debit), new Prisma.Decimal(0));
+    creditLines.push({ chartOfAccountId: policies.arAccountId, debit: 0, credit: baseCredit,
       branchId: input.branchId, memo: `Customer credit ${referenceNo}` });
 
     await postJournalEntry(tx, {
