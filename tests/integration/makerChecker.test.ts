@@ -11,6 +11,7 @@ import { Prisma, PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
 import { ensureSyntheticIssuerTenant } from './helpers/disposableFixtures';
+import { ensureOpenShift } from '../helpers/openShift';
 import { runInTenantContext } from '@/lib/db/transaction';
 import { postSale } from '@/domain/commands/m3/PostSale';
 import { DomainError } from '@/lib/errors/codes';
@@ -139,6 +140,7 @@ describe('sale discount above the threshold (1,000)', () => {
     const branch = fx.branches[0];
     const warehouse = await tx.warehouse.findFirst({ where: { companyId: COMPANY_ID, branchId: branch.id } })
       ?? await tx.warehouse.create({ data: { companyId: COMPANY_ID, branchId: branch.id, code: 'WH-MC', name: 'MC warehouse', isActive: true } });
+    await ensureOpenShift(tx, { companyId: COMPANY_ID, branchId: branch.id, cashierId: fx.user.id, warehouseId: warehouse.id, cashAccountId: fx.cash.id });
     const unit = await tx.unit.findFirst({ where: { companyId: COMPANY_ID } }) ?? await tx.unit.create({ data: { companyId: COMPANY_ID, code: 'pc', name: 'Piece' } });
     const category = await tx.category.findFirst({ where: { companyId: COMPANY_ID } }) ?? await tx.category.create({ data: { companyId: COMPANY_ID, code: 'gen', name: 'General' } });
     const product = await tx.product.create({ data: { companyId: COMPANY_ID, code: `MC-${randomUUID().slice(0, 8)}`, name: 'Fridge',

@@ -1,22 +1,22 @@
 # Graph Report - erp-pos  (2026-11-29)
 
 ## Corpus Check
-- 955 files · ~811,483 words
+- 955 files · ~811,503 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 31 file(s) not represented in the graph (top: .prisma 12, (none) 7, .example 4)
 
 ## Summary
-- 5707 nodes · 20322 edges · 269 communities (228 shown, 41 thin omitted)
+- 5707 nodes · 20325 edges · 269 communities (228 shown, 41 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 276 edges (avg confidence: 0.91)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `474b0435`
+- Built from commit: `1d3fc572`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- ref_node_fs
+- @aws-sdk/client-s3
 - withTenant
 - errorMeta
 - react
@@ -51,13 +51,13 @@
 - manualPaymentGate.test.ts
 - collections.ts
 - payments/page.tsx
-- PostStockAdjustment.ts
+- stockMovement.ts
 - reminders.ts
-- Remediation — P0 tier complete (2026-09-23)
-- ref_node_path
+- inline-customer.spec.ts
+- ref_node_fs
 - S3StorageAdapter
 - Loyalty.ts
-- productionGuards.ts
+- jwt.ts
 - ERP_Pos_Blueprint_v4.2.md
 - reconcile.ts
 - @playwright/test
@@ -115,7 +115,7 @@
 - 5.4 Catalogue, Pricing, and Tax
 - PostgreSQL Quickstart
 - collectionsOverview.test.ts
-- login/route.ts
+- password.ts
 - ERP repository inventory
 - Decisions
 - index-plans.mjs
@@ -134,7 +134,7 @@
 - ছয়টি ব্যবসায়িক পরিস্থিতির টিউটোরিয়াল
 - UI modernization audit - started 2026-09-23
 - manifest.json
-- mfa/verify/route.ts
+- sessions.ts
 - tenantClient.ts
 - generate/route.ts
 - 5.11 Payments, Advances, Installments, and Cashier Control
@@ -149,12 +149,12 @@
 - 5.7A Delivery, Courier, Service, and Warranty
 - carousel.tsx
 - csvImportExport.test.ts
-- 9.4 Frontend Application Contract
+- mfaChallenge.ts
 - §21.1 — Fixed Asset Management
 - 5.2 Identity, RBAC, and Devices
 - Due reminders — operations runbook
 - Pre-Go-Live
-- Transfer.ts
+- postStockMovement
 - tenantScopeAudit.test.ts
 - bank-reconciliations/route.ts
 - courier/[provider]/route.ts
@@ -168,7 +168,7 @@
 - hover-card.tsx
 - ADR 0004 — Idempotency Middleware
 - Access Control implementation record
-- Ranked confirmed findings
+- revaluation.ts
 - §22 — REDTEAM Final Compliance Audit (v4.1 — Final Pass — HISTORICAL PostgreSQL snapshot, preserved)
 - ১৩. হিসাব, খরচ ও রিপোর্ট
 - run-e2e-batch.sh
@@ -181,7 +181,7 @@
 - 5.10 Accounting
 - PostPayrollRun.ts
 - ১৭. সেটিংস ও প্রশাসনিক কাজ
-- makerChecker.test.ts
+- cashRefundGate.test.ts
 - pricing/route.ts
 - 5.5 Inventory, Costing, Batches, and IMEI
 - productFormSellFromStock.test.ts
@@ -196,10 +196,10 @@
 - importCommitIntegrity.test.ts
 - product-search.k6.js
 - post-restore-reconciliation.sh
-- proxy.ts
-- M8 — UAT Scenarios
-- stockMovement.test.ts
-- chequeClearing.test.ts
+- MariaDB migration dry-run runbook
+- ADR 0007 — MariaDB 11.8.x Is Authoritative Production Database
+- PostJournalEntry.ts
+- 5.1 Organization and Currency
 - QrErrorBoundary
 - graphify reference: add a URL and watch a folder
 - graphify reference: commit hook and native CLAUDE.md integration
@@ -215,7 +215,7 @@
 - §21.3 — Risk Assessment & Alerting
 - ৭. কাস্টমার ও সাপ্লায়ার
 - §21.6 — Statutory Document Generation
-- stockMovement.ts
+- Service.ts
 - docs/README.md
 - graphify reference: GitHub clone and cross-repo merge
 - graphify reference: transcribe video and audio
@@ -226,7 +226,7 @@
 - §21.8 — Multi-Currency Revaluation
 - ৯. স্টক গণনা, সমন্বয় ও ট্রান্সফার
 - journalCurrencyScale.test.ts
-- 5.12 Expenses
+- ADR 0003 — SQLite vs PostgreSQL 16
 - §21.13 — Credit Sales (D05 Extended)
 - MASTER_GAP_AUDIT_PROMPT.md
 - first-restore-test.sh
@@ -304,9 +304,9 @@
 
 ## Communities (269 total, 41 thin omitted)
 
-### Community 0 - "ref_node_fs"
-Cohesion: 0.06
-Nodes (11): @aws-sdk/client-s3, client, download(), main(), client, main(), upload(), client (+3 more)
+### Community 0 - "@aws-sdk/client-s3"
+Cohesion: 0.20
+Nodes (8): @aws-sdk/client-s3, client, download(), main(), client, main(), upload(), client
 
 ### Community 1 - "withTenant"
 Cohesion: 0.04
@@ -350,7 +350,7 @@ Nodes (66): JournalPage(), handleSubmit(), loadEntries(), FixedAssetsPage(), han
 
 ### Community 12 - "checks.ts"
 Cohesion: 0.05
-Nodes (33): controlBackdating(), PeriodCloseProgress, PeriodCloseResult, PeriodStatus, reviewDrafts(), runPeriodCloseWorkflow(), runReconciliationForClose(), ALL_CHECKS (+25 more)
+Nodes (35): controlBackdating(), PeriodCloseProgress, PeriodCloseResult, PeriodStatus, reviewDrafts(), runPeriodCloseWorkflow(), runReconciliationForClose(), ALL_CHECKS (+27 more)
 
 ### Community 13 - "sms/page.tsx"
 Cohesion: 0.07
@@ -362,7 +362,7 @@ Nodes (28): 1. CONFIRMED CRITICAL — external refund target not bound to author
 
 ### Community 15 - "@prisma/client"
 Cohesion: 0.02
-Nodes (88): jose, @prisma/client, issueGiftCard(), ComboEdge, detectComboCycle(), validateComboGraph(), db, modules (+80 more)
+Nodes (81): @prisma/client, POST(), issueGiftCard(), db, Client, ensureOpenShift(), auth, chequeSale() (+73 more)
 
 ### Community 16 - "campaigns.ts"
 Cohesion: 0.07
@@ -409,8 +409,8 @@ Cohesion: 0.07
 Nodes (41): উদাহরণ, কোথায় পাবেন, ধাপে ধাপে, শুরুর আগে, সফল হলে কী দেখবেন, সমস্যা ও সতর্কতা, ৪. কোম্পানি, শাখা ও গুদাম, উদাহরণ (+33 more)
 
 ### Community 27 - "postJournalEntry"
-Cohesion: 0.08
-Nodes (32): Areas checked and found sound, Findings — Phase 1 (static sweep), Findings — Phase 2, Phase 2 — Domain correctness, Severity roll-up so far, The GL coverage map, Other candidate classifications, postLandedCost() (+24 more)
+Cohesion: 0.09
+Nodes (32): Areas checked and found sound, Findings — Phase 1 (static sweep), Findings — Phase 2, Findings — Phase 3, Full bug hunt — Phases 1–5, Gate results (executed, not inferred), Hypotheses — not yet concrete, Immediate observations for Phase 2 (+24 more)
 
 ### Community 28 - "templates.ts"
 Cohesion: 0.18
@@ -440,21 +440,21 @@ Nodes (44): openInstallmentsCte(), addDays(), dateFromIso(), daysBetween(), IsoD
 Cohesion: 0.07
 Nodes (63): Campaign, CampaignsPage(), cancel(), create(), send(), post(), Preview, STATUS (+55 more)
 
-### Community 35 - "PostStockAdjustment.ts"
-Cohesion: 0.10
-Nodes (22): createStockCount(), CreateStockCountInput, STOCK_COUNT_INSERT_BATCH, STOCK_COUNT_TRANSACTION_TIMEOUT_MS, StockCountLineInput, actOnStockAdjustment(), postStockAdjustment(), PostStockAdjustmentInput (+14 more)
+### Community 35 - "stockMovement.ts"
+Cohesion: 0.08
+Nodes (30): createStockCount(), CreateStockCountInput, STOCK_COUNT_INSERT_BATCH, STOCK_COUNT_TRANSACTION_TIMEOUT_MS, StockCountLineInput, actOnStockAdjustment(), postStockAdjustment(), PostStockAdjustmentInput (+22 more)
 
 ### Community 36 - "reminders.ts"
 Cohesion: 0.11
 Nodes (34): isoFromDate(), blockReason(), bulkPlan(), BulkReminderPreview, COUNTED, DEFAULT_POLICY, isConflict(), ManualReminderPreview (+26 more)
 
-### Community 37 - "Remediation — P0 tier complete (2026-09-23)"
-Cohesion: 0.10
-Nodes (20): Areas checked and found sound, Asynchronous infrastructure is wired at only one end, Commits, Correction to the audit, Fixture defect found and fixed at source, Full bug hunt — Phases 1–5, Gate results (executed, not inferred), Gate set after the tier (+12 more)
+### Community 37 - "inline-customer.spec.ts"
+Cohesion: 0.13
+Nodes (5): @axe-core/playwright, Cookies, existing, SaleBody, user
 
-### Community 39 - "ref_node_path"
+### Community 39 - "ref_node_fs"
 Cohesion: 0.06
-Nodes (22): root, schema, sourcePath, targetPath, removePublicSourcemaps(), entry, files, root (+14 more)
+Nodes (24): root, schema, sourcePath, targetPath, removePublicSourcemaps(), entry, files, root (+16 more)
 
 ### Community 40 - "S3StorageAdapter"
 Cohesion: 0.10
@@ -462,11 +462,11 @@ Nodes (4): @aws-sdk/s3-request-presigner, MemoryStorageAdapter, S3StorageAdapter
 
 ### Community 41 - "Loyalty.ts"
 Cohesion: 0.07
-Nodes (29): Change since the 2026-10-03 review, Explicitly unavailable / unverified this pass, Findings, HIGH, LOW / documentation, MEDIUM / verification priorities (confirmed, bounded, or needing runtime evidence), Red-team pass and fixes, 2026-11-16 (working tree on top of `05cbc96`, uncommitted), Review limits (+21 more)
+Nodes (31): Change since the 2026-10-03 review, CRITICAL, Explicitly unavailable / unverified this pass, Findings, HIGH, LOW / documentation, MEDIUM / verification priorities (confirmed, bounded, or needing runtime evidence), Red-team pass and fixes, 2026-11-16 (working tree on top of `05cbc96`, uncommitted) (+23 more)
 
-### Community 42 - "productionGuards.ts"
-Cohesion: 0.14
-Nodes (22): @simplewebauthn/server, @simplewebauthn/types, beginAuthentication(), beginRegistration(), finishAuthentication(), finishRegistration(), getOrigin(), getRpId() (+14 more)
+### Community 42 - "jwt.ts"
+Cohesion: 0.10
+Nodes (30): jose, @simplewebauthn/server, @simplewebauthn/types, ACCESS_TOKEN_TTL_MS, getSecret(), REFRESH_TOKEN_TTL_MS, verifyAccessToken(), beginAuthentication() (+22 more)
 
 ### Community 43 - "ERP_Pos_Blueprint_v4.2.md"
 Cohesion: 0.05
@@ -478,7 +478,7 @@ Nodes (21): report, target, targetInfo, report, source, target, targetInfo, repo
 
 ### Community 45 - "@playwright/test"
 Cohesion: 0.03
-Nodes (20): @axe-core/playwright, @playwright/test, GET(), MASTER_EXPORT_TYPES, MasterExportType, decimal(), isMasterExportType(), MASTER_EXPORT_PAGE_SIZE (+12 more)
+Nodes (16): @playwright/test, GET(), MASTER_EXPORT_TYPES, MasterExportType, decimal(), isMasterExportType(), MASTER_EXPORT_PAGE_SIZE, masterExportHeader() (+8 more)
 
 ### Community 46 - "dataSubjectRequests.ts"
 Cohesion: 0.10
@@ -489,8 +489,8 @@ Cohesion: 0.07
 Nodes (53): postSale(), PostSaleResult, SaleProduct, tenderGiftCard(), barcodeSigningKey(), generateSignedQrPayload(), Symbology, VALID_SYMBOLOGIES (+45 more)
 
 ### Community 49 - "status"
-Cohesion: 0.11
-Nodes (18): Areas checked and found sound, Areas checked and found sound, Final severity roll-up, Findings — Phase 4, Phase 4 — Security and access control, Phase 5 — Framework, performance, operations, Severity roll-up, Tenant isolation is the strongest part of this codebase (+10 more)
+Cohesion: 0.06
+Nodes (34): Areas checked and found sound, Areas checked and found sound, Areas checked and found sound, Asynchronous infrastructure is wired at only one end, Commits, Correction to the audit, Final severity roll-up, Findings — Phase 4 (+26 more)
 
 ### Community 50 - "MariaDB backup and restore"
 Cohesion: 0.10
@@ -517,8 +517,8 @@ Cohesion: 0.06
 Nodes (26): entryPoints, files, misplaced, packageLocations, root, base, db, env (+18 more)
 
 ### Community 56 - "nextDocumentNumber"
-Cohesion: 0.10
-Nodes (27): ADR 0003 — SQLite vs PostgreSQL 16, Blueprint deviation, Consequences, Context, Decision, Findings — Phase 3, `document_sequences`, receivePurchase() (+19 more)
+Cohesion: 0.13
+Nodes (22): Decision, `document_sequences`, postLandedCost(), PostLandedCostInput, postPurchaseReturn(), PostPurchaseReturnInput, payPayrollRun(), PayPayrollRunInput (+14 more)
 
 ### Community 57 - "toggle-group.tsx"
 Cohesion: 0.31
@@ -577,16 +577,16 @@ Cohesion: 0.15
 Nodes (14): applicableComponents(), applySequence(), ComputedComponentTax, ComputedLineTax, computeLineTax(), Decimal, HUNDRED, TaxComponentSpec (+6 more)
 
 ### Community 71 - "stepUpMfa.test.ts"
-Cohesion: 0.10
-Nodes (18): @otplib/preset-default, MFA_PENDING_COOKIE_NAME, MfaSetupResult, setupMfa(), MFA_REQUIRED_ACTIONS, MFA_STEP_UP_WINDOW_MS, login(), Persona (+10 more)
+Cohesion: 0.06
+Nodes (44): @otplib/preset-default, POST(), StepUpSchema, MfaSchema, POST(), AUTH_UNAVAILABLE_MESSAGE, checkDistributedRateLimit(), digest() (+36 more)
 
 ### Community 72 - "workers/index.ts"
 Cohesion: 0.11
 Nodes (23): @sentry/node, assertProductionSecurityConfig(), clearWorkerHeartbeat(), HeartbeatReader, HeartbeatWriter, readWorkerHealth(), WORKER_HEARTBEAT_INTERVAL_MS, WORKER_HEARTBEAT_KEY (+15 more)
 
 ### Community 73 - "i18n/index.ts"
-Cohesion: 0.19
-Nodes (17): Shared components, GET(), Quantity(), QuantityProps, BN_MONTHS, DEFAULT_LOCALE, EN_MONTHS, FALLBACK_LOCALE (+9 more)
+Cohesion: 0.09
+Nodes (31): 9.1 REST Endpoint Contract, 9.2 API Mutation Requirements, 9.3 Provider Adapter Interfaces, 9.4 Frontend Application Contract, 9.5 Import and Export Command Rules, 9. API and Integration Architecture, Dashboard surface, Data-table contract (+23 more)
 
 ### Community 74 - "dueReminders.test.ts"
 Cohesion: 0.11
@@ -634,7 +634,7 @@ Nodes (21): scripts, build, db:generate, db:migrate, db:push, db:reset, dev, lin
 
 ### Community 86 - "ref_node_crypto"
 Cohesion: 0.06
-Nodes (59): POST(), POST(), ACCESS_COOKIE_NAME, getAccessCookieName(), getRefreshCookieName(), REFRESH_COOKIE_NAME, SessionActivationResult, ACCESS_TOKEN_TTL_MS (+51 more)
+Nodes (39): productData, products, POST(), POST(), ACCESS_COOKIE_NAME, getAccessCookieName(), getRefreshCookieName(), MFA_PENDING_COOKIE_NAME (+31 more)
 
 ### Community 87 - "Deploy to one Ubuntu VPS"
 Cohesion: 0.12
@@ -658,7 +658,7 @@ Nodes (19): compilerOptions, allowJs, esModuleInterop, incremental, isolatedModu
 
 ### Community 92 - "cumulativeThresholds.test.ts"
 Cohesion: 0.08
-Nodes (25): CRITICAL, postExpense(), PostExpenseInput, postExpenseJournal(), PostExpenseResult, PostCodSettlementInput, postCourierCodSettlement(), actorWindowTotal() (+17 more)
+Nodes (23): postExpense(), PostExpenseInput, postExpenseJournal(), PostExpenseResult, PostCodSettlementInput, postCourierCodSettlement(), actorWindowTotal(), checkCumulativeThreshold() (+15 more)
 
 ### Community 93 - "graphify reference: extra exports and benchmark"
 Cohesion: 0.11
@@ -674,7 +674,7 @@ Nodes (17): aliases, components, hooks, lib, ui, utils, iconLibrary, rsc (+9 mor
 
 ### Community 96 - "5. Production Database Schema"
 Cohesion: 0.11
-Nodes (19): 5.1 Organization and Currency, 5.3 Numbering, Events, and Idempotency, 5.6 Parties, 5.9 Transfers, 5. Production Database Schema, `branches`, `business_events`, `companies` (+11 more)
+Nodes (18): 5.12 Expenses, 5.3 Numbering, Events, and Idempotency, 5.6 Parties, 5.9 Transfers, 5. Production Database Schema, `business_events`, `customers`, `document_number_leases` (+10 more)
 
 ### Community 97 - "escpos/index.ts"
 Cohesion: 0.21
@@ -692,13 +692,13 @@ Nodes (16): 1. Start Postgres + Redis + MinIO, 2. Set environment variables, 3. 
 Cohesion: 0.09
 Nodes (29): receiptDebitAccount(), Client, InstallmentBalance, installmentBalances(), Row, saleOutstanding(), localDate(), collectCustomerPayment() (+21 more)
 
-### Community 101 - "login/route.ts"
+### Community 101 - "password.ts"
 Cohesion: 0.09
-Nodes (27): main(), main(), main(), LoginSchema, POST(), CoaSpec, DEFAULT_COA, seedDefaultCoa() (+19 more)
+Nodes (23): main(), main(), main(), ComboEdge, detectComboCycle(), validateComboGraph(), CoaSpec, DEFAULT_COA (+15 more)
 
 ### Community 102 - "ERP repository inventory"
-Cohesion: 0.06
-Nodes (27): Architecture, Gathered ERP/POS project blueprint, Module map, Product and authority, Representative sale posting, Test and release blueprint, API routes (197), Documentation (39) (+19 more)
+Cohesion: 0.08
+Nodes (20): Architecture, Gathered ERP/POS project blueprint, Module map, Product and authority, Representative sale posting, Test and release blueprint, API routes (197), Documentation (39) (+12 more)
 
 ### Community 103 - "Decisions"
 Cohesion: 0.12
@@ -768,9 +768,9 @@ Nodes (13): Complete route inventory, Implementation record (2026-09-26), Phased
 Cohesion: 0.15
 Nodes (12): background_color, categories, description, dir, display, icons, lang, name (+4 more)
 
-### Community 120 - "mfa/verify/route.ts"
-Cohesion: 0.06
-Nodes (64): productData, products, ActivateSchema, POST(), GET(), POST(), StepUpSchema, MfaSchema (+56 more)
+### Community 120 - "sessions.ts"
+Cohesion: 0.07
+Nodes (56): LoginSchema, POST(), ActivateSchema, POST(), GET(), AuditParams, recordSecurityEvent(), SecurityEventParams (+48 more)
 
 ### Community 121 - "tenantClient.ts"
 Cohesion: 0.10
@@ -825,12 +825,12 @@ Cohesion: 0.17
 Nodes (14): embla-carousel-react, Carousel(), CarouselApi, CarouselContent(), CarouselContext, CarouselContextProps, CarouselItem(), CarouselNext() (+6 more)
 
 ### Community 134 - "csvImportExport.test.ts"
-Cohesion: 0.22
-Nodes (8): auth, commit(), db, importFile(), jar, PERMS, R, upload()
+Cohesion: 0.20
+Nodes (9): auth, commit(), db, importFile(), jar, PERMS, R, Tenant (+1 more)
 
-### Community 135 - "9.4 Frontend Application Contract"
-Cohesion: 0.14
-Nodes (14): 9.1 REST Endpoint Contract, 9.2 API Mutation Requirements, 9.3 Provider Adapter Interfaces, 9.4 Frontend Application Contract, 9.5 Import and Export Command Rules, 9. API and Integration Architecture, Dashboard surface, Data-table contract (+6 more)
+### Community 135 - "mfaChallenge.ts"
+Cohesion: 0.27
+Nodes (11): activeWhere(), consumeMfaChallenge(), issueMfaChallenge(), MfaLoginChallenge, nonceHash(), payloadSchema, readMfaChallenge(), signature() (+3 more)
 
 ### Community 136 - "§21.1 — Fixed Asset Management"
 Cohesion: 0.33
@@ -848,9 +848,9 @@ Nodes (9): Collection follow-through, Due reminders — operations runbook, Fail
 Cohesion: 0.15
 Nodes (13): Accessibility, Accounting, Code Quality, Database, Deployment, External Sign-Offs (Appendix B), Feature Flags, Infrastructure (+5 more)
 
-### Community 140 - "Transfer.ts"
-Cohesion: 0.27
-Nodes (11): Initial finding classification, cancelTransfer(), createTransfer(), CreateTransferInput, dispatchTransfer(), DispatchTransferInput, moveTransferSerial(), receiveTransfer() (+3 more)
+### Community 140 - "postStockMovement"
+Cohesion: 0.10
+Nodes (23): Initial finding classification, postOpeningStock(), PostOpeningStockInput, PostOpeningStockResult, receivePurchase(), ReceivePurchaseInput, ReceivePurchaseResult, cancelTransfer() (+15 more)
 
 ### Community 141 - "tenantScopeAudit.test.ts"
 Cohesion: 0.20
@@ -900,9 +900,9 @@ Nodes (7): ADR 0004 — Idempotency Middleware, Blueprint compliance, Context, D
 Cohesion: 0.25
 Nodes (7): Access Control implementation record, Continuation evidence — 2026-09-13, Discovery evidence, Executed verification, Focused corrections, Remaining gates / limitations, Security design
 
-### Community 154 - "Ranked confirmed findings"
-Cohesion: 0.18
-Nodes (10): 2. CONFIRMED CRITICAL — refund lifecycle changes authoritative financial status before outcome — UNRESOLVED, 3. CONFIRMED CRITICAL — high-value gateway refund bypasses required approval — UNRESOLVED, 4. CONFIRMED CRITICAL — refund record and GL are separately committed — FIXED LOCALLY, 5. CONFIRMED CRITICAL — failed/pending gateway refund posts cash-out journal — FIXED LOCALLY, 6. CONFIRMED CRITICAL — refund base currency omits exchange-rate conversion — FIXED, Authority and scope, Critical integrity audit — 2026-10-04, Deployment considerations — no deployment performed (+2 more)
+### Community 154 - "revaluation.ts"
+Cohesion: 0.22
+Nodes (7): postSupplierInvoice(), PostSupplierInvoiceInput, PostSupplierInvoiceResult, JournalLineInput, calculateUnrealizedGainLoss(), RevaluationResult, runRevaluation()
 
 ### Community 155 - "§22 — REDTEAM Final Compliance Audit (v4.1 — Final Pass — HISTORICAL PostgreSQL snapshot, preserved)"
 Cohesion: 0.25
@@ -952,9 +952,9 @@ Nodes (7): PayrollItemInput, postPayrollRun(), PostPayrollRunInput, BEFTNEntry, 
 Cohesion: 0.25
 Nodes (8): Import/Export ও সংযুক্ত অ্যাপ, Support-এর বাস্তব সীমা, ঐচ্ছিক ফিচার, কার্যকলাপ, নিরাপত্তা ও health, পাসকি, বর্তমান লোকাল ডেমোর সতর্কতা, ১৭. সেটিংস ও প্রশাসনিক কাজ, ok()
 
-### Community 167 - "makerChecker.test.ts"
-Cohesion: 0.20
-Nodes (6): auth, db, journal(), probe(), ROLLBACK, setup()
+### Community 167 - "cashRefundGate.test.ts"
+Cohesion: 0.22
+Nodes (6): auth, db, mfa, paidSale(), refund(), tenantCtx()
 
 ### Community 168 - "pricing/route.ts"
 Cohesion: 0.24
@@ -1012,21 +1012,21 @@ Nodes (3): options, options, SEARCH_TERMS
 Cohesion: 0.67
 Nodes (5): check(), check_nonzero(), log(), PGPASSWORD, post-restore-reconciliation.sh script
 
-### Community 182 - "proxy.ts"
-Cohesion: 0.36
-Nodes (7): contentSecurityPolicy(), newNonce(), config, EXEMPT_PATHS, MUTATION_METHODS, proxy(), withNonce()
-
-### Community 183 - "M8 — UAT Scenarios"
+### Community 182 - "MariaDB migration dry-run runbook"
 Cohesion: 0.22
-Nodes (9): M8 — UAT Scenarios, Pass Criteria, Scenario 1: Cashier Flow, Scenario 2: Inventory Flow, Scenario 3: Accountant Flow, Scenario 4: Service Flow, Scenario 5: Manager Flow, Scenario 6: Offline Flow (+1 more)
+Nodes (8): 1. Resource stability, 2. Disposable database only, 3. Verified SQLite copy and ETL, 4. Reconciliation and security, 5. Concurrency, query plans, E2E, build, 6. Rollback rehearsal, 7. Final gate, MariaDB migration dry-run runbook
 
-### Community 184 - "stockMovement.test.ts"
-Cohesion: 0.38
-Nodes (5): cleanupCompanyScope(), isInvariantBlock(), TeardownReport, TeardownStep, db
+### Community 183 - "ADR 0007 — MariaDB 11.8.x Is Authoritative Production Database"
+Cohesion: 0.29
+Nodes (7): ADR 0007 — MariaDB 11.8.x Is Authoritative Production Database, Consequences, Decision, PostgreSQL RLS Is Not Available in MariaDB, Preserves (unchanged outcomes), Reason, Type / Mechanism Mappings (summary; blueprint §4 governs)
 
-### Community 185 - "chequeClearing.test.ts"
-Cohesion: 0.33
-Nodes (4): auth, chequeSale(), ctx(), db
+### Community 184 - "PostJournalEntry.ts"
+Cohesion: 0.11
+Nodes (17): voidSale(), VoidSaleInput, businessDay(), PostJournalEntryInput, PostJournalEntryResult, reverseJournalEntry(), roundToCurrencyScale(), restoreGiftCardTender() (+9 more)
+
+### Community 185 - "5.1 Organization and Currency"
+Cohesion: 0.29
+Nodes (7): 5.1 Organization and Currency, `branches`, `companies`, `company_domains`, `currencies`, `exchange_rates`, `warehouses`
 
 ### Community 187 - "graphify reference: add a URL and watch a folder"
 Cohesion: 0.50
@@ -1080,13 +1080,13 @@ Nodes (6): উদাহরণ, কোথায় পাবেন, ধাপে 
 Cohesion: 0.67
 Nodes (3): §21.6 — Statutory Document Generation, Decision, Document Types
 
-### Community 201 - "stockMovement.ts"
-Cohesion: 0.07
-Nodes (37): postOpeningStock(), PostOpeningStockInput, PostOpeningStockResult, postPurchaseReturn(), PostPurchaseReturnInput, postSaleReturn(), PostSaleReturnInput, voidSale() (+29 more)
+### Community 201 - "Service.ts"
+Cohesion: 0.16
+Nodes (16): ALLOWED_TRANSITIONS, CreateDeliveryInput, validateDeliveryTransition(), fulfillWarrantyClaim(), FulfillWarrantyClaimInput, ALLOWED_SERVICE_TRANSITIONS, ConsumeServicePartInput, createServiceRequest() (+8 more)
 
 ### Community 202 - "docs/README.md"
 Cohesion: 0.05
-Nodes (31): Documentation location, graphify, Inspect and diagnose, Make targeted improvements, Redesign existing ERP/POS screens, Verify and report, This is NOT the Next.js you know, Inline customers in New Sale (+23 more)
+Nodes (32): Documentation location, graphify, Inspect and diagnose, Make targeted improvements, Redesign existing ERP/POS screens, Verify and report, This is NOT the Next.js you know, Inline customers in New Sale (+24 more)
 
 ### Community 207 - "journalNumberBlocks.test.ts"
 Cohesion: 0.40
@@ -1108,9 +1108,9 @@ Nodes (7): উদাহরণ, কোথায় পাবেন, কারণ�
 Cohesion: 0.40
 Nodes (4): A, ctx(), db, post()
 
-### Community 212 - "5.12 Expenses"
-Cohesion: 0.33
-Nodes (6): 5.12 Expenses, `expense_attachments`, `expense_categories`, `expense_item_taxes`, `expense_items`, `expenses`
+### Community 212 - "ADR 0003 — SQLite vs PostgreSQL 16"
+Cohesion: 0.40
+Nodes (4): ADR 0003 — SQLite vs PostgreSQL 16, Blueprint deviation, Consequences, Context
 
 ### Community 213 - "§21.13 — Credit Sales (D05 Extended)"
 Cohesion: 0.67
@@ -1186,7 +1186,7 @@ Nodes (8): 11.1 Authoritative Formulas, 11.2 Required Views, 11.3 Reconciliation
 
 ### Community 260 - "vitest"
 Cohesion: 0.04
-Nodes (16): vitest, CustomerSchema, WRITE_CONFLICT_ATTEMPTS, APPROVED_TEST_DATABASE, assertDisposableDatabaseUrl(), ReceiptData, AUTH, featureFlag (+8 more)
+Nodes (15): vitest, CustomerSchema, WRITE_CONFLICT_ATTEMPTS, APPROVED_TEST_DATABASE, assertDisposableDatabaseUrl(), ReceiptData, db, AUTH (+7 more)
 
 ### Community 262 - "12. Security and Privacy Controls"
 Cohesion: 0.29
@@ -1224,11 +1224,11 @@ Nodes (3): §21.5 — Import/Export Jobs, Decision, Import Templates
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `next` connect `codes.ts` to `withTenant`, `errorMeta`, `react`, `vitest`, `products/[id]/activate/route.ts`, `csvImportExport.test.ts`, `Button`, `download/route.ts`, `runInTenantContext`, `checks.ts`, `sms/page.tsx`, `bank-reconciliations/route.ts`, `courier/[provider]/route.ts`, `@prisma/client`, `requirePermission`, `package.json`, `zod`, `leads/route.ts`, `pos/page.tsx`, `reset.ts`, `runtime.ts`, `users.tsx`, `dropdown-menu.tsx`, `app/layout.tsx`, `manualPaymentGate.test.ts`, `payments/page.tsx`, `approvals/route.ts`, `makerChecker.test.ts`, `pricing/route.ts`, `refundPathsShareCap.test.ts`, `DomainError`, `importCommitIntegrity.test.ts`, `proxy.ts`, `chequeClearing.test.ts`, `dashboard/layout.tsx`, `payments/route.ts`, `refundCriticalIntegrity.test.ts`, `accessApiAuthorization.test.ts`, `stepUpMfa.test.ts`, `i18n/index.ts`, `instrumentation.ts`, `ref_node_crypto`, `cumulativeThresholds.test.ts`, `login/route.ts`, `api/route.ts`, `mfa/verify/route.ts`, `generate/route.ts`?**
+- **Why does `next` connect `codes.ts` to `withTenant`, `errorMeta`, `react`, `vitest`, `products/[id]/activate/route.ts`, `csvImportExport.test.ts`, `Button`, `download/route.ts`, `runInTenantContext`, `checks.ts`, `sms/page.tsx`, `bank-reconciliations/route.ts`, `courier/[provider]/route.ts`, `@prisma/client`, `requirePermission`, `package.json`, `zod`, `leads/route.ts`, `pos/page.tsx`, `reset.ts`, `runtime.ts`, `users.tsx`, `dropdown-menu.tsx`, `app/layout.tsx`, `manualPaymentGate.test.ts`, `payments/page.tsx`, `approvals/route.ts`, `cashRefundGate.test.ts`, `pricing/route.ts`, `refundPathsShareCap.test.ts`, `DomainError`, `importCommitIntegrity.test.ts`, `dashboard/layout.tsx`, `payments/route.ts`, `refundCriticalIntegrity.test.ts`, `accessApiAuthorization.test.ts`, `stepUpMfa.test.ts`, `i18n/index.ts`, `instrumentation.ts`, `ref_node_crypto`, `cumulativeThresholds.test.ts`, `password.ts`, `api/route.ts`, `sessions.ts`, `generate/route.ts`?**
   _High betweenness centrality (0.204) - this node is a cross-community bridge._
-- **Why does `@prisma/client` connect `@prisma/client` to `generate-mariadb-tenant-fks.mjs`, `withTenant`, `codes.ts`, `products/[id]/activate/route.ts`, `csvImportExport.test.ts`, `vitest`, `reports/index.ts`, `download/route.ts`, `runInTenantContext`, `Transfer.ts`, `checks.ts`, `campaigns.ts`, `importProcessor.ts`, `requirePermission`, `package.json`, `zod`, `leads/route.ts`, `reset.ts`, `runtime.ts`, `postJournalEntry`, `manualPaymentGate.test.ts`, `collections.ts`, `PostStockAdjustment.ts`, `reminders.ts`, `PostPayrollRun.ts`, `approvals/route.ts`, `makerChecker.test.ts`, `pricing/route.ts`, `Loyalty.ts`, `reconcile.ts`, `@playwright/test`, `dataSubjectRequests.ts`, `refundPathsShareCap.test.ts`, `PostSale.ts`, `DomainError`, `proxy.ts`, `verify-ui-health.mjs`, `nextDocumentNumber`, `chequeClearing.test.ts`, `stockMovement.test.ts`, `payments/route.ts`, `refundCriticalIntegrity.test.ts`, `accessQueryCount.test.ts`, `computeLineTax.ts`, `stepUpMfa.test.ts`, `stockMovement.ts`, `i18n/index.ts`, `collectionFollowThrough.test.ts`, `dueReminders.test.ts`, `journalNumberBlocks.test.ts`, `journalCurrencyScale.test.ts`, `ref_node_crypto`, `templateSettings.ts`, `cumulativeThresholds.test.ts`, `collectionsOverview.test.ts`, `login/route.ts`, `index-plans.mjs`, `service.ts`, `BankReconciliation.ts`, `audit-production-db.mjs`, `mfa/verify/route.ts`, `tenantClient.ts`?**
+- **Why does `@prisma/client` connect `@prisma/client` to `generate-mariadb-tenant-fks.mjs`, `withTenant`, `codes.ts`, `products/[id]/activate/route.ts`, `csvImportExport.test.ts`, `mfaChallenge.ts`, `reports/index.ts`, `download/route.ts`, `vitest`, `runInTenantContext`, `postStockMovement`, `checks.ts`, `campaigns.ts`, `importProcessor.ts`, `requirePermission`, `package.json`, `zod`, `leads/route.ts`, `reset.ts`, `runtime.ts`, `revaluation.ts`, `postJournalEntry`, `manualPaymentGate.test.ts`, `collections.ts`, `stockMovement.ts`, `reminders.ts`, `PostPayrollRun.ts`, `approvals/route.ts`, `cashRefundGate.test.ts`, `pricing/route.ts`, `Loyalty.ts`, `jwt.ts`, `reconcile.ts`, `@playwright/test`, `dataSubjectRequests.ts`, `refundPathsShareCap.test.ts`, `PostSale.ts`, `DomainError`, `verify-ui-health.mjs`, `nextDocumentNumber`, `PostJournalEntry.ts`, `payments/route.ts`, `refundCriticalIntegrity.test.ts`, `accessQueryCount.test.ts`, `computeLineTax.ts`, `stepUpMfa.test.ts`, `Service.ts`, `i18n/index.ts`, `collectionFollowThrough.test.ts`, `dueReminders.test.ts`, `journalNumberBlocks.test.ts`, `journalCurrencyScale.test.ts`, `ref_node_crypto`, `templateSettings.ts`, `cumulativeThresholds.test.ts`, `collectionsOverview.test.ts`, `password.ts`, `index-plans.mjs`, `service.ts`, `BankReconciliation.ts`, `audit-production-db.mjs`, `sessions.ts`, `tenantClient.ts`?**
   _High betweenness centrality (0.076) - this node is a cross-community bridge._
-- **Why does `status()` connect `status` to `react`, `refundCriticalIntegrity.test.ts`, `accessApiAuthorization.test.ts`, `@playwright/test`, `sms/page.tsx`, `runtime.ts`?**
+- **Why does `status()` connect `status` to `react`, `refundCriticalIntegrity.test.ts`, `inline-customer.spec.ts`, `accessApiAuthorization.test.ts`, `sms/page.tsx`, `runtime.ts`?**
   _High betweenness centrality (0.066) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `DomainError` (e.g. with `Findings — Phase 2` and `Findings — Phase 3`) actually correct?**
   _`DomainError` has 3 INFERRED edges - model-reasoned connections that need verification._
