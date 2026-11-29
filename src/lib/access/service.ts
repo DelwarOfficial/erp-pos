@@ -7,6 +7,7 @@ import { withAccessTransaction } from './transaction';
 import { hashPassword } from '@/lib/auth/password';
 import { withIdempotency } from '@/lib/idempotency';
 import { DomainError } from '@/lib/errors/codes';
+import { assertMfaFresh } from '@/lib/auth/requireMfa';
 import { ADMIN_GRANTS, assertBranchAssignment, assertCompanyScope, assertGrantAuthority, forbidden, platformOnly } from './policy';
 
 const id = z.string().min(1).max(191);
@@ -53,9 +54,13 @@ export async function accessMutation<T>(auth: AuthResult, companyId: string, gra
     const actor = await tx.user.findFirst({ where: { id: auth.userId, companyId: auth.companyId, isActive: true, deletedAt: null, mfaSecretCiphertext: { not: null } },
       select: { mfaEnabled: true, accessScope: true, company: { select: { code: true } },
         roles: { select: { role: { select: { permissions: { select: { permission: { select: { code: true } } } } } } } } } });
-    const activeSession = await tx.refreshToken.count({ where: { companyId: auth.companyId, userId: auth.userId,
-      familyId: auth.familyId, revokedAt: null, expiresAt: { gt: new Date() } } });
+    const activeSession = await tx.refreshToken.findFirst({ where: { companyId: auth.companyId, userId: auth.userId,
+      familyId: auth.familyId, revokedAt: null, expiresAt: { gt: new Date() } }, select: { mfaVerifiedAt: true }, orderBy: { createdAt: 'desc' } });
     if (!actor?.mfaEnabled || !activeSession) forbidden('Verified active administrator session required');
+    // Step-up (bug-hunt workstream 4): the MFA done at sign-in lasts the whole
+    // 30-day session, so an access change also needs a real MFA check on this
+    // session within the step-up window, like the other sensitive actions.
+    assertMfaFresh(activeSession.mfaVerifiedAt, 'access_change');
     const platform = actor.accessScope === 'global' && actor.company.code === 'PLATFORM';
     if (platform !== auth.isGlobal || actor.accessScope !== auth.accessScope) forbidden('Access changed; sign in again');
     const authority = new Set(actor.roles.flatMap(item => item.role.permissions.map(value => value.permission.code)));

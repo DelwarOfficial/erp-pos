@@ -2778,9 +2778,9 @@
     "semantic_hash": ""
   },
   "src/lib/access/service.ts": {
-    "mtime": 1791030165.859814,
-    "seen": 1791098939.905795,
-    "ast_hash": "c7f9c97e2e210fc1badbed1793342e1d",
+    "mtime": 1795950307.421805,
+    "seen": 1795950674.248109,
+    "ast_hash": "5b534e4d9a8738fc4830f877976d7d28",
     "semantic_hash": ""
   },
   "src/lib/access/transaction.ts": {
@@ -2934,9 +2934,9 @@
     "semantic_hash": ""
   },
   "src/lib/auth/requireMfa.ts": {
-    "mtime": 1795584638.0405407,
-    "seen": 1795680589.9298735,
-    "ast_hash": "f86fb329c98f3e74470fb5f0f3b149ea",
+    "mtime": 1795950307.421805,
+    "seen": 1795950674.2494116,
+    "ast_hash": "c5cfdeb8c10c8f3d546a80cff45db8a1",
     "semantic_hash": ""
   },
   "src/lib/auth/sessions.ts": {
@@ -3384,9 +3384,9 @@
     "semantic_hash": ""
   },
   "tests/integration/accessControl.test.ts": {
-    "mtime": 1791030165.8749785,
-    "seen": 1791098939.9058876,
-    "ast_hash": "49c364be8978c9b9928cee814334937b",
+    "mtime": 1795950397.071488,
+    "seen": 1795950674.25376,
+    "ast_hash": "71a60ef9adefa087d29e44c3c4d0b95f",
     "semantic_hash": ""
   },
   "tests/integration/accessQueryCount.test.ts": {
@@ -5280,9 +5280,9 @@
     "semantic_hash": ""
   },
   "tests/integration/stepUpMfa.test.ts": {
-    "mtime": 1795584638.0437973,
-    "seen": 1795680589.9360301,
-    "ast_hash": "d5589ba3adbdff70ff45f58bdd553cd5",
+    "mtime": 1795950506.4956617,
+    "seen": 1795950674.2563279,
+    "ast_hash": "82813385076d7cbe4a5a08a55d4052c3",
     "semantic_hash": ""
   },
   "src/domain/refunds/saleRefunds.ts": {

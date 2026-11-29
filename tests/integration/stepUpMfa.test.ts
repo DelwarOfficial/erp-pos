@@ -121,8 +121,8 @@ describe('enforced actions', () => {
   it('every declared action except backup_download is enforced by some route', () => {
     const sources: string[] = [];
     const walk = (dir: string) => { for (const name of readdirSync(dir)) { const p = join(dir, name); if (statSync(p).isDirectory()) walk(p); else if (/\.ts$/.test(name)) sources.push(readFileSync(p, 'utf8')); } };
-    walk('src/app/api'); walk('src/lib/approval');
-    const enforced = new Set(sources.flatMap(s => [...s.matchAll(/requireMfaForAction\(req, '([a-z_]+)'\)/g)].map(m => m[1])));
+    walk('src/app/api'); walk('src/lib/approval'); walk('src/lib/access');
+    const enforced = new Set(sources.flatMap(s => [...s.matchAll(/(?:requireMfaForAction\(req|assertMfaFresh\([^,]+), '([a-z_]+)'\)/g)].map(m => m[1])));
     // No backup-download route exists yet; whoever adds one must enforce it.
     expect(MFA_REQUIRED_ACTIONS.filter(a => !enforced.has(a))).toEqual(['backup_download']);
   });

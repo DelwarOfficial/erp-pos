@@ -24,6 +24,9 @@ export const MFA_REQUIRED_ACTIONS = [
   'tax_rule_change',
   'large_refund_approval',
   'account_transfer_approval',
+  // Creating or changing users and roles, and resetting passwords (bug-hunt
+  // workstream 4). Checked in accessMutation (src/lib/access/service.ts).
+  'access_change',
 ] as const;
 
 export type MfaRequiredAction = (typeof MFA_REQUIRED_ACTIONS)[number];
@@ -63,7 +66,15 @@ export async function requireMfaForAction(
     select: { mfaVerifiedAt: true },
     orderBy: { createdAt: 'desc' },
   });
-  const verifiedAt = session?.mfaVerifiedAt;
+  assertMfaFresh(session?.mfaVerifiedAt, action);
+}
+
+/**
+ * Throws the step-up refusal unless the session's last real MFA check
+ * (refresh_tokens.mfa_verified_at) is within MFA_STEP_UP_WINDOW_MS. Shared by
+ * requireMfaForAction and callers that already read the session row.
+ */
+export function assertMfaFresh(verifiedAt: Date | null | undefined, action: MfaRequiredAction): void {
   if (!verifiedAt || Date.now() - verifiedAt.getTime() > MFA_STEP_UP_WINDOW_MS) {
     throw new DomainError(
       'INVALID_MFA',

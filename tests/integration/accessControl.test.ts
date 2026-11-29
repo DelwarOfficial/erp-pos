@@ -33,7 +33,7 @@ async function fixture() {
     const user = await raw.user.create({ data: { companyId: company.id, name: 'Synthetic administrator', email: `${randomUUID()}@example.invalid`, passwordHash: 'unused-synthetic',
       accessScope, mfaEnabled: true, mfaSecretCiphertext: Buffer.alloc(64), roles: { create: [{ roleId: adminRole.id }] }, branchAccess: { create: branchIds.map(branchId => ({ branchId })) } } });
     const familyId = randomUUID(), sessionId = randomUUID();
-    await raw.refreshToken.create({ data: { companyId: company.id, userId: user.id, familyId, sessionId, tokenHash: randomUUID(), expiresAt: new Date(Date.now() + 3600000), mfaVerified: true } });
+    await raw.refreshToken.create({ data: { companyId: company.id, userId: user.id, familyId, sessionId, tokenHash: randomUUID(), expiresAt: new Date(Date.now() + 3600000), mfaVerified: true, mfaVerifiedAt: new Date() } });
     const auth: AuthResult = { userId: user.id, companyId: company.id, accessScope, isGlobal: false, branchIds, sessionId, familyId, mfaVerified: true,
       ctx: buildTenantContext({ companyId: company.id, userId: user.id, branchIds, allBranches: accessScope === 'global' }) };
     return auth;
@@ -97,7 +97,7 @@ describe('MariaDB administration security', () => {
     const company = await raw.company.upsert({ where: { code: 'PLATFORM' }, update: {}, create: { code: 'PLATFORM', legalName: 'Synthetic Platform', displayName: 'Synthetic Platform', baseCurrencyCode: 'BDT' } });
     const user = await raw.user.create({ data: { companyId: company.id, name: 'Synthetic platform actor', email: `${randomUUID()}@example.invalid`, passwordHash: 'unused-synthetic', accessScope: 'global', mfaEnabled: true, mfaSecretCiphertext: Buffer.alloc(64) } });
     const familyId = randomUUID();
-    await raw.refreshToken.create({ data: { companyId: company.id, userId: user.id, familyId, tokenHash: randomUUID(), expiresAt: new Date(Date.now() + 3600000) } });
+    await raw.refreshToken.create({ data: { companyId: company.id, userId: user.id, familyId, tokenHash: randomUUID(), expiresAt: new Date(Date.now() + 3600000), mfaVerifiedAt: new Date() } });
     const auth: AuthResult = { ...f.auth, userId: user.id, companyId: company.id, familyId, isGlobal: true, branchIds: [],
       ctx: buildTenantContext({ companyId: company.id, userId: user.id, branchIds: [], allBranches: true, isGlobal: true }) };
     const created = await saveUser(auth, f.input());
@@ -191,5 +191,46 @@ describe('MariaDB administration security', () => {
     const issued = await issuePasswordReset(f.auth, f.company.id, user.id);
     await saveRole(f.auth, { company_id: f.company.id, name: 'Staff updated', permission_ids: [permissionIds['product.read']] }, f.staffRole.id);
     await expect(redeemPasswordReset({ token: issued.token, password: fixturePassword + 'changed' })).rejects.toMatchObject({ httpStatus: 401 });
+  });
+
+});
+
+describe('access changes need a fresh MFA check (bug-hunt workstream 4)', () => {
+  // The sign-in MFA lasts the whole 30-day session; an access change needs a
+  // real check on this session within the step-up window (one hour).
+  const stale = (auth: AuthResult) => raw.refreshToken.updateMany({ where: { familyId: auth.familyId },
+    data: { mfaVerifiedAt: new Date(Date.now() - 2 * 60 * 60 * 1000) } });
+  const fresh = (auth: AuthResult) => raw.refreshToken.updateMany({ where: { familyId: auth.familyId }, data: { mfaVerifiedAt: new Date() } });
+  const stepUp = { httpStatus: 403, code: 'INVALID_MFA', details: { action: 'access_change', step_up: true } };
+
+  it('refuses user creation, role creation and password reset on a stale sign-in MFA, and changes nothing', async () => {
+    const f = await fixture();
+    const target = await saveUser(f.auth, f.input());
+    await stale(f.auth);
+    const input = f.input();
+    await expect(saveUser(f.auth, input)).rejects.toMatchObject(stepUp);
+    await expect(saveRole(f.auth, { company_id: f.company.id, name: 'Blocked role', permission_ids: [] })).rejects.toMatchObject(stepUp);
+    await expect(issuePasswordReset(f.auth, f.company.id, target.id)).rejects.toMatchObject(stepUp);
+    expect(await raw.user.count({ where: { companyId: f.company.id, email: input.email } })).toBe(0);
+    expect(await raw.role.count({ where: { companyId: f.company.id, name: 'Blocked role' } })).toBe(0);
+    expect(await raw.webAuthnChallenge.count({ where: { userId: target.id } })).toBe(0);
+  });
+
+  it('refuses a session that never stepped up', async () => {
+    const f = await fixture();
+    await raw.refreshToken.updateMany({ where: { familyId: f.auth.familyId }, data: { mfaVerifiedAt: null } });
+    await expect(saveUser(f.auth, f.input())).rejects.toMatchObject(stepUp);
+  });
+
+  it('allows the same changes after a fresh check, and audits them', async () => {
+    const f = await fixture();
+    await stale(f.auth);
+    await fresh(f.auth);
+    const user = await saveUser(f.auth, f.input());
+    const role = await saveRole(f.auth, { company_id: f.company.id, name: 'Allowed role', permission_ids: [] });
+    await issuePasswordReset(f.auth, f.company.id, user.id);
+    const actions = (await raw.auditLog.findMany({ where: { companyId: f.company.id, userId: f.auth.userId }, select: { action: true } })).map(a => a.action);
+    expect(actions).toEqual(expect.arrayContaining(['access.user.created', 'access.role.created', 'access.password_reset.initiated']));
+    expect((await raw.role.findUniqueOrThrow({ where: { id: role.id } })).name).toBe('Allowed role');
   });
 });
