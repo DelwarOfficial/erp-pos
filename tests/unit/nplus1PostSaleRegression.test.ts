@@ -46,7 +46,7 @@ describe('sale-posting N+1 regression', () => {
         // One read per sale (the company's time zone for the payment schedule), not per line.
         company: { findFirst: vi.fn(async () => ({ timezone: 'Asia/Dhaka' })) }, featureFlag: { findFirst: vi.fn(async () => null) },
         customer: { findFirst: vi.fn(async () => null) },
-        cashierShift: { findFirst: vi.fn() },
+        cashierShift: { findFirst: vi.fn(async () => ({ id: 'shift-a' })) },
         warehouse: { findFirst: vi.fn(async () => ({ id: 'warehouse-a' })) },
         businessEvent: { create: vi.fn(async () => ({})) },
         product: { findMany: productRead },
@@ -119,6 +119,7 @@ describe('sale-posting N+1 regression', () => {
     const tx = {
       company: { findFirst: vi.fn(async () => ({ timezone: 'Asia/Dhaka' })) }, featureFlag: { findFirst: vi.fn(async () => null) },
       customer: { findFirst: vi.fn(async () => null) },
+      cashierShift: { findFirst: vi.fn(async () => ({ id: 'shift-a' })) },
       warehouse: { findFirst: vi.fn(async () => ({ id: 'warehouse-a' })) },
       businessEvent: { create: vi.fn(async () => ({})) },
       product: { findMany: productRead },

@@ -6,6 +6,7 @@ import { PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { addDays, localDate } from '@/domain/receivables/calendar';
 import { ensureSyntheticIssuerTenant } from './helpers/disposableFixtures';
+import { ensureOpenShift } from '../helpers/openShift';
 
 const A: string = randomUUID();
 const auth = vi.hoisted(() => ({ current: null as unknown }));
@@ -29,6 +30,7 @@ beforeAll(async () => {
   await db.featureFlag.upsert({ where: { companyId_flagKey: { companyId: A, flagKey: 'credit_sales' } },
     update: { enabled: true }, create: { companyId: A, flagKey: 'credit_sales', enabled: true, updatedBy: fx.user.id } });
   const wh = await db.warehouse.create({ data: { companyId: A, branchId: fx.branches[0].id, name: 'QT', code: 'QTWH' } });
+  await ensureOpenShift(db, { companyId: A, branchId: fx.branches[0].id, cashierId: fx.user.id, warehouseId: wh.id, cashAccountId: fx.cash.id });
   const category = await db.category.create({ data: { companyId: A, name: 'QT', code: 'QTCAT' } });
   const unit = await db.unit.create({ data: { companyId: A, name: 'Piece', code: 'QTPC' } });
   const product = await db.product.create({ data: { companyId: A, name: 'Plan', code: 'QT-1', productType: 'service', categoryId: category.id, unitId: unit.id } });

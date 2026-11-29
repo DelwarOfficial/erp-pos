@@ -32,6 +32,7 @@ import { issueRefreshToken } from '@/lib/auth/refreshToken';
 import { issueAccessToken } from '@/lib/auth/jwt';
 import { generateCsv, parseCsv } from '@/lib/import-export/csv';
 import { getTemplateHeader, MAX_IMPORT_ROWS } from '@/lib/import-export/templates';
+import { ensureOpenShift } from '../helpers/openShift';
 
 const db = new PrismaClient();
 const COMPANY_A = 'c1a7e2d4-5b66-4c88-9d10-e2f3a4b5c601';
@@ -62,6 +63,7 @@ async function tenant(companyId: string, label: string): Promise<Tenant> {
   // The sale and purchase use the branch's retail warehouse: make it this run's.
   await db.warehouse.updateMany({ where: { companyId, branchId: branch.id, NOT: { code: { startsWith: `CSV${R}` } } }, data: { isActive: false } });
   const whA = await wh('A');
+  await ensureOpenShift(db, { companyId, branchId: branch.id, cashierId: userId, cashAccountId: fx.cash.id });
   const whB = await wh('B');
   return { companyId, userId, branchCode: branch.code, whA, whB,
     auth: { userId, companyId, branchIds: [], accessScope: 'global', isGlobal: false,

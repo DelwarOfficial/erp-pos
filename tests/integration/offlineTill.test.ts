@@ -11,6 +11,7 @@ import { sumMoney } from '@/lib/offline/posQueue';
 import { OFFLINE_MAX_QTY } from '@/lib/offline/syncLimits';
 import { ensureSyntheticIssuerTenant } from './helpers/disposableFixtures';
 import { runInTenantContext } from '@/lib/db/transaction';
+import { ensureOpenShift } from '../helpers/openShift';
 
 const db = new PrismaClient();
 const COMPANY_ID = 'c5d7e8f9-0a12-4c67-f890-b4c5d6e7f80a';
@@ -38,6 +39,7 @@ describe('offline till', () => {
       const branch = fx.branches[0];
       const warehouse = await tx.warehouse.findFirst({ where: { companyId: COMPANY_ID, branchId: branch.id } })
         ?? await tx.warehouse.create({ data: { companyId: COMPANY_ID, branchId: branch.id, code: 'WH-OT', name: 'OT', isActive: true } });
+      await ensureOpenShift(tx, { companyId: COMPANY_ID, branchId: branch.id, cashierId: fx.user.id, warehouseId: warehouse.id, cashAccountId: fx.cash.id });
       const unit = await tx.unit.findFirst({ where: { companyId: COMPANY_ID } }) ?? await tx.unit.create({ data: { companyId: COMPANY_ID, code: 'pc', name: 'Piece' } });
       const category = await tx.category.findFirst({ where: { companyId: COMPANY_ID } }) ?? await tx.category.create({ data: { companyId: COMPANY_ID, code: 'gen', name: 'General' } });
       const acc = (code: string, cls: 'asset' | 'liability') => tx.chartOfAccount.create({ data: { companyId: COMPANY_ID, code: `${code}-${randomUUID().slice(0, 6)}`, name: code,

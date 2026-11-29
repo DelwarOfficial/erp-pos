@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { postSale } from '@/domain/commands/m3/PostSale';
 import { ensureSyntheticIssuerTenant } from './helpers/disposableFixtures';
 import { runInTenantContext } from '@/lib/db/transaction';
+import { ensureOpenShift } from '../helpers/openShift';
 
 const db = new PrismaClient();
 const COMPANY_ID = '8b3d4e5f-6071-4c8d-ae9f-1a2b3c4d5e6f';
@@ -37,6 +38,7 @@ async function setup(tx: Prisma.TransactionClient) {
   const branch = fx.branches[0];
   let warehouse = await tx.warehouse.findFirst({ where: { companyId: COMPANY_ID, branchId: branch.id } });
   if (!warehouse) warehouse = await tx.warehouse.create({ data: { companyId: COMPANY_ID, branchId: branch.id, code: 'WH-US', name: 'US warehouse', isActive: true } });
+  await ensureOpenShift(tx, { companyId: COMPANY_ID, branchId: branch.id, cashierId: fx.user.id, warehouseId: warehouse.id, cashAccountId: fx.cash.id });
   let unit = await tx.unit.findFirst({ where: { companyId: COMPANY_ID } });
   if (!unit) unit = await tx.unit.create({ data: { companyId: COMPANY_ID, code: 'pc', name: 'Piece' } });
   let category = await tx.category.findFirst({ where: { companyId: COMPANY_ID } });
@@ -112,7 +114,7 @@ describe('the shift a sale is counted in', () => {
         cashierId, cashAccountId: fx.cash.id, openingFloat: 0 } });
       const sale = (cashierShiftId: string) => postSale(tx, { ...s.base, cashierShiftId,
         items: [{ productId: s.product.id, qty: 1, unitPrice: 10000 }], payments: [{ paymentMethod: 'cash', amount: 10000, financialAccountId: fx.cash.id }] }, randomUUID());
-      await expect(sale((await shiftOf(other.id)).id)).rejects.toThrow(/another cashier/);
+      await expect(sale((await shiftOf(other.id)).id)).rejects.toThrow(/not your open shift/);
       await expect(sale((await shiftOf(fx.user.id)).id)).resolves.toMatchObject({ grandTotal: '10000' });
     });
   });

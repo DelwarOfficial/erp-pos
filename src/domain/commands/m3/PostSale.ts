@@ -31,6 +31,7 @@ import { consumePointsConfirmation } from '@/domain/loyalty/confirmations';
 import { earnPointsForSale, loyaltyAccounts, spendPointsForSale, TAKA_PER_POINT_SPENT } from '@/domain/loyalty/points';
 import { localDate, isoFromDate } from '@/domain/receivables/calendar';
 import { normalizeBdMobile } from '@/domain/receivables/phone';
+import { requireOwnOpenShift } from '@/lib/shifts/requireOwnOpenShift';
 
 export interface PostSaleInput {
   companyId: string;
@@ -129,23 +130,23 @@ export async function postSale(
   if (!Number.isFinite(input.exchangeRate) || input.exchangeRate <= 0) {
     throw new DomainError('VALIDATION_FAILED', 'Exchange rate must be positive and finite', {}, 400);
   }
-  let cashierShiftId: string | null = input.cashierShiftId ?? null;
-  if (cashierShiftId) {
+  // Cash taken at the till belongs in the cashier's own drawer (bug-hunt
+  // workstream 3). A named shift must be the cashier's open shift in this
+  // branch (the same check as customer collections and payments). A cash
+  // sale with no shift named goes to the cashier's open shift here, and is
+  // refused when there is none: shift close counts only payments inside a
+  // shift, so a cash sale outside one made the drawer variance wrong.
+  // Non-cash sales keep working without a shift.
+  let cashierShiftId: string | null = null;
+  if (input.cashierShiftId) {
+    cashierShiftId = await requireOwnOpenShift(tx, { companyId: input.companyId, branchId: input.branchId, userId: input.cashierId, shiftId: input.cashierShiftId });
+  } else if (input.payments.some(payment => payment.paymentMethod === 'cash')) {
     const shift = await tx.cashierShift.findFirst({
-      where: { id: cashierShiftId, companyId: input.companyId, status: 'open' },
+      where: { companyId: input.companyId, branchId: input.branchId, cashierId: input.cashierId, status: 'open' },
+      select: { id: true }, orderBy: { openedAt: 'desc' },
     });
-    if (!shift) {
-      throw new DomainError('NO_OPEN_SHIFT', 'Cashier shift is not open', { shift_id: cashierShiftId }, 409);
-    }
-    // The cash belongs in the drawer of the cashier making the sale, at this
-    // branch. Any open shift of the company used to be accepted, so a sale
-    // could be counted in someone else's drawer, or another branch's.
-    if (shift.branchId !== input.branchId) {
-      throw new DomainError('NO_OPEN_SHIFT', 'That shift is open at another branch', { shift_id: cashierShiftId }, 409);
-    }
-    if (shift.cashierId !== input.cashierId) {
-      throw new DomainError('NO_OPEN_SHIFT', 'That shift belongs to another cashier; open your own shift', { shift_id: cashierShiftId }, 409);
-    }
+    if (!shift) throw new DomainError('NO_OPEN_SHIFT', 'Open your shift before taking cash for a sale', {}, 409);
+    cashierShiftId = shift.id;
   }
 
   const warehouse = await tx.warehouse.findFirst({

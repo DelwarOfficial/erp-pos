@@ -14,6 +14,7 @@ import { voidSale } from '../../src/domain/commands/m3/VoidSale';
 import { postStockMovement } from '../../src/domain/inventory/stockMovement';
 import { DomainError } from '../../src/lib/errors/codes';
 import { cleanupCompanyScope } from '../helpers/immutableTeardown';
+import { ensureOpenShift } from '../helpers/openShift';
 
 const db = new PrismaClient();
 
@@ -82,6 +83,7 @@ beforeAll(async () => {
     },
   });
   financialAccountId = fa.id;
+  await ensureOpenShift(db, { companyId, branchId, cashierId: userId, warehouseId, cashAccountId: financialAccountId });
   await db.fiscalPeriod.create({ data: { companyId, periodName: 'FY-TEST', periodStart: new Date('2020-01-01T00:00:00Z'), periodEnd: new Date('2030-12-31T23:59:59Z'), status: 'open' } });
   await db.accountingPolicy.create({ data: { companyId, inventoryAccountId: coa.id, cogsAccountId: coa.id, salesRevenueAccountId: coa.id,
     arAccountId: coa.id, apAccountId: coa.id, customerAdvanceAccountId: coa.id, supplierAdvanceAccountId: coa.id,

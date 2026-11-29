@@ -21,6 +21,7 @@ import { voidSale } from '@/domain/commands/m3/VoidSale';
 import { postSaleReturn } from '@/domain/commands/m3/PostSaleReturn';
 import { reversePayment } from '@/domain/commands/m3/Payments';
 import { ensureSyntheticIssuerTenant } from './helpers/disposableFixtures';
+import { ensureOpenShift } from '../helpers/openShift';
 
 const db = new PrismaClient();
 const COMPANY_ID = '6f1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
@@ -98,6 +99,7 @@ async function makeWarehouse(tx: Prisma.TransactionClient) {
       data: { companyId: COMPANY_ID, branchId: branch.id, code: 'WH-GL', name: 'GL probe warehouse', isActive: true },
     });
   }
+  await ensureOpenShift(tx, { companyId: COMPANY_ID, branchId: branch.id, cashierId: fixture.user.id, warehouseId: warehouse.id, cashAccountId: fixture.cash.id });
   return warehouse;
 }
 
