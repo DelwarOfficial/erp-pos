@@ -50,6 +50,14 @@ export async function postPurchaseReturn(
   if (!purchase) throw new DomainError('RESOURCE_NOT_FOUND', 'Purchase not found', {}, 404);
   if (purchase.orderStatus === 'cancelled') throw new DomainError('VALIDATION_FAILED', 'This purchase was cancelled', {}, 409);
   if (purchase.supplierId !== input.supplierId) throw new DomainError('VALIDATION_FAILED', 'The supplier does not match the purchase', {}, 400);
+  // Goods leave the warehouse that received them. Receiving only ever goes
+  // into the purchase's own warehouse (ReceivePurchase refuses any other),
+  // so a return naming another warehouse is refused the same way, rather than
+  // reducing stock that never came from this purchase.
+  if (purchase.warehouseId !== input.warehouseId || purchase.branchId !== input.branchId) {
+    throw new DomainError('VALIDATION_FAILED', 'Return the goods from the warehouse that received them', {
+      received_warehouse_id: purchase.warehouseId, requested_warehouse_id: input.warehouseId }, 409);
+  }
   const warehouse = await tx.warehouse.findFirst({ where: { id: input.warehouseId, companyId: input.companyId, branchId: input.branchId }, select: { id: true } });
   if (!warehouse) throw new DomainError('VALIDATION_FAILED', 'Warehouse not found in this branch', {}, 404);
   const policies = await tx.accountingPolicy.findUnique({ where: { companyId: input.companyId } });
@@ -165,7 +173,7 @@ export async function postPurchaseReturn(
   await tx.auditLog.create({
     data: { companyId: input.companyId, userId: input.postedBy, correlationId,
       action: 'purchase_return.post', entityType: 'purchase_return', entityId: ret.id,
-      afterValue: JSON.stringify({ reference_no: referenceNo, supplier_credit: supplierCredit.toFixed(2), stock_cost: stockCost.toFixed(2) }) },
+      afterValue: JSON.stringify({ reference_no: referenceNo, warehouse_id: input.warehouseId, supplier_credit: supplierCredit.toFixed(2), stock_cost: stockCost.toFixed(2) }) },
   });
 
   return { returnId: ret.id, referenceNo, status: 'posted', totalCredit: supplierCredit.toFixed(2) };

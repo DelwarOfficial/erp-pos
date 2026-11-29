@@ -1,7 +1,7 @@
 # Graph Report - erp-pos  (2026-11-29)
 
 ## Corpus Check
-- 957 files · ~813,542 words
+- 957 files · ~813,898 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 31 file(s) not represented in the graph (top: .prisma 12, (none) 7, .example 4)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `d773f2e1`
+- Built from commit: `c6f004da`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 

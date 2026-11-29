@@ -696,8 +696,8 @@
     "semantic_hash": ""
   },
   "src/app/(erp)/dashboard/pos/page.tsx": {
-    "mtime": 1795950989.2843978,
-    "seen": 1795964402.2563858,
+    "mtime": 1795965104.1710455,
+    "seen": 1795965316.8739014,
     "ast_hash": "418677487ea82ae214258d33a1be6253",
     "semantic_hash": ""
   },
@@ -2442,9 +2442,9 @@
     "semantic_hash": ""
   },
   "src/domain/commands/m2/PostPurchaseReturn.ts": {
-    "mtime": 1794998782.183005,
-    "seen": 1794999730.5476613,
-    "ast_hash": "f234fbb0bdb04b08f56f6ff07ead81a6",
+    "mtime": 1795965155.5336013,
+    "seen": 1795965316.9185143,
+    "ast_hash": "1d3eb8821b32a570c286023a926f7f39",
     "semantic_hash": ""
   },
   "src/domain/commands/m2/PostStockAdjustment.ts": {
@@ -4512,15 +4512,15 @@
     "semantic_hash": ""
   },
   "public/locales/bn-BD/ui.json": {
-    "mtime": 1795950989.3263712,
-    "seen": 1795964402.241657,
-    "ast_hash": "5e37e7390b7fc7fdfa5f84a7753b50f2",
+    "mtime": 1795965104.1650662,
+    "seen": 1795965316.8591805,
+    "ast_hash": "5a78a003b5eb8ae43eebb402cfdfc479",
     "semantic_hash": ""
   },
   "public/locales/en-BD/ui.json": {
-    "mtime": 1795950989.3243713,
-    "seen": 1795964402.2418046,
-    "ast_hash": "ec3daba833c143a0b44417d6556a340b",
+    "mtime": 1795965104.1710455,
+    "seen": 1795965316.8593202,
+    "ast_hash": "8008df1f7df746d3fd144ff677e7c6f7",
     "semantic_hash": ""
   },
   "src/components/i18n/I18nProvider.tsx": {
@@ -4776,9 +4776,9 @@
     "semantic_hash": ""
   },
   "tests/integration/purchaseAndTenderAccounting.test.ts": {
-    "mtime": 1795936166.2266695,
-    "seen": 1795936197.8772995,
-    "ast_hash": "7bc7f819733fb394668106cb43ad1ac4",
+    "mtime": 1795965184.810524,
+    "seen": 1795965316.950233,
+    "ast_hash": "79c55df3449e543d83b79800ac910e6e",
     "semantic_hash": ""
   },
   "tests/integration/unifiedSaleCheckout.test.ts": {
@@ -5220,8 +5220,8 @@
     "semantic_hash": ""
   },
   "src/app/(erp)/dashboard/approvals/page.tsx": {
-    "mtime": 1795950958.5937648,
-    "seen": 1795964402.2518756,
+    "mtime": 1795965104.1710455,
+    "seen": 1795965316.8692975,
     "ast_hash": "898ebf24cdad285f0dfb3a2fcd00fb2f",
     "semantic_hash": ""
   },
@@ -5412,15 +5412,15 @@
     "semantic_hash": ""
   },
   "src/components/pos/DiscountApprovalDialog.tsx": {
-    "mtime": 1795950927.668982,
-    "seen": 1795964402.2928278,
-    "ast_hash": "2e5d17afc751deb225a041f0518cb4fd",
+    "mtime": 1795965104.1710455,
+    "seen": 1795965316.9093635,
+    "ast_hash": "be5f66b3b1fe976d9cf2693362cdf016",
     "semantic_hash": ""
   },
   "src/components/pos/OpenShiftPanel.tsx": {
-    "mtime": 1795950927.6251397,
-    "seen": 1795964402.2929604,
-    "ast_hash": "de26b24ad913f895fdf7ad98b9ba433a",
+    "mtime": 1795965104.1710455,
+    "seen": 1795965316.9095447,
+    "ast_hash": "3a098ab6877363db2ae36b9922e758ce",
     "semantic_hash": ""
   }
 }

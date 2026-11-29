@@ -199,6 +199,39 @@ describe('purchase return', () => {
     });
   });
 
+  it('takes the goods out of the warehouse that received them, and refuses another warehouse (H5)', async () => {
+    await probe(async tx => {
+      const s = await setup(tx); // 10 received into A
+      const tag = randomUUID().slice(0, 6);
+      const b = await tx.warehouse.create({ data: { companyId: COMPANY_ID, branchId: s.warehouse.branchId, code: `WB${tag}`, name: `B ${tag}`, isActive: true } });
+      // B holds 5 of the same product from its own purchase.
+      const intoB = await tx.purchase.create({ data: {
+        companyId: COMPANY_ID, branchId: b.branchId, warehouseId: b.id, supplierId: s.supplier.id,
+        referenceNo: `PO-${randomUUID().slice(0, 8)}`, orderStatus: 'ordered', orderDate: new Date(), currencyCode: 'BDT', exchangeRate: 1, createdBy: fx.user.id,
+        items: { create: [{ companyId: COMPANY_ID, lineNo: 1, productId: s.product.id, productNameSnapshot: s.product.name,
+          productCodeSnapshot: s.product.code, qtyOrdered: 5, unitCost: 60, discountAmount: 0, taxAmount: 0 }] },
+      }, include: { items: true } });
+      await receivePurchase(tx, { purchaseId: intoB.id, companyId: COMPANY_ID, branchId: b.branchId, warehouseId: b.id,
+        receivedBy: fx.user.id, businessDate: new Date(), items: [{ purchaseItemId: intoB.items[0].id, qtyReceivedNow: 5 }] }, randomUUID());
+      const qtyIn = async (warehouseId: string) => new Prisma.Decimal((await tx.warehouseStock.findUniqueOrThrow({
+        where: { companyId_warehouseId_productId: { companyId: COMPANY_ID, warehouseId, productId: s.product.id } } })).qtyOnHand).toNumber();
+      const aBefore = await qtyIn(s.warehouse.id);
+      const base = { companyId: COMPANY_ID, branchId: s.warehouse.branchId, purchaseId: s.purchase.id, supplierId: s.supplier.id,
+        postedBy: fx.user.id, businessDate: new Date(), reason: 'Damaged', items: [{ purchaseItemId: s.purchase.items[0].id, qtyReturned: 2 }] };
+
+      const refused = await postPurchaseReturn(tx, { ...base, warehouseId: b.id }, randomUUID()).then(() => null, (e: unknown) => e);
+      expect(refused).toMatchObject({ httpStatus: 409, details: { received_warehouse_id: s.warehouse.id, requested_warehouse_id: b.id } });
+      expect(await qtyIn(b.id)).toBe(5);
+      expect(await qtyIn(s.warehouse.id)).toBe(aBefore);
+
+      const ret = await postPurchaseReturn(tx, { ...base, warehouseId: s.warehouse.id }, randomUUID());
+      expect(await qtyIn(s.warehouse.id)).toBe(aBefore - 2);
+      expect(await qtyIn(b.id)).toBe(5);
+      const audit = await tx.auditLog.findFirstOrThrow({ where: { companyId: COMPANY_ID, action: 'purchase_return.post', entityId: ret.returnId } });
+      expect(JSON.parse(String(audit.afterValue))).toMatchObject({ warehouse_id: s.warehouse.id });
+    });
+  });
+
   it('returns serialized units by serial number, and refuses a wrong count or a sold unit', async () => {
     await probe(async tx => {
       const s = await setup(tx);
