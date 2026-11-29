@@ -1,17 +1,17 @@
 # Graph Report - erp-pos  (2026-11-29)
 
 ## Corpus Check
-- 957 files · ~813,898 words
+- 957 files · ~814,175 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 31 file(s) not represented in the graph (top: .prisma 12, (none) 7, .example 4)
 
 ## Summary
-- 5714 nodes · 20402 edges · 279 communities (230 shown, 49 thin omitted)
+- 5714 nodes · 20404 edges · 279 communities (230 shown, 49 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 276 edges (avg confidence: 0.91)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `c6f004da`
+- Built from commit: `aa3e4e75`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 

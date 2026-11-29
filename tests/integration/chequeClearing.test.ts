@@ -19,6 +19,7 @@ import { GET as listPayments } from '@/app/api/v1/payments/route';
 import { POST as clearRoute } from '@/app/api/v1/payments/[id]/cheque/clear/route';
 import { POST as bounceRoute } from '@/app/api/v1/payments/[id]/cheque/bounce/route';
 import { postSale } from '@/domain/commands/m3/PostSale';
+import { voidSale } from '@/domain/commands/m3/VoidSale';
 import { withTenant } from '@/lib/db/transaction';
 
 const db = new PrismaClient();
@@ -105,6 +106,18 @@ describe('cheques', () => {
     expect(new Prisma.Decimal(await balance(arId)).minus(ar0).toFixed(2)).toBe('1000.00');
     const audit = await db.auditLog.findFirstOrThrow({ where: { companyId: COMPANY_ID, action: 'cheque.bounced', entityId: payment.id } });
     expect(JSON.parse(audit.afterValue!)).toMatchObject({ reason: 'Insufficient funds', payment_status: 'reversed' });
+  });
+
+  // Bug-hunt workstream 6: a void reverses the clearing or bounce entry too.
+  it.each([['cleared', clearRoute, {}], ['bounced', bounceRoute, { reason: 'Insufficient funds' }]] as const)('voiding a sale paid by a %s cheque puts cash, clearing and AR back', async (_s, route, body) => {
+    const before = { cash: await balance(fx.cash.chartOfAccountId), clearing: await balance(clearingId), ar: await balance(arId) };
+    const payment = await chequeSale();
+    expect((await post(route, payment.id, body)).status).toBe(200);
+    const saleId = (await db.paymentAllocation.findFirstOrThrow({ where: { paymentId: payment.id } })).saleId!;
+    await withTenant(ctx(), t => voidSale(t, { saleId, companyId: COMPANY_ID, voidedBy: userId, reason: 'Wrong customer' }, randomUUID()));
+    expect({ cash: await balance(fx.cash.chartOfAccountId), clearing: await balance(clearingId), ar: await balance(arId) }).toEqual(before);
+    const all = await db.journalLine.aggregate({ where: { companyId: COMPANY_ID }, _sum: { debitBase: true, creditBase: true } });
+    expect(new Prisma.Decimal(all._sum.debitBase ?? 0).minus(all._sum.creditBase ?? 0).toFixed(2)).toBe('0.00');
   });
 
   it('a bounce needs a reason', async () => {

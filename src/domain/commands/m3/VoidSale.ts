@@ -216,6 +216,31 @@ export async function voidSale(
     }, correlationId);
   }
 
+  // A cheque taken on this sale may since have cleared (Dr cash, Cr clearing)
+  // or bounced (Dr AR, Cr clearing). Reversing only the revenue entry above
+  // credits clearing a second time: it went negative, and the cash or the
+  // receivable stayed. Reverse those entries too, so cash, clearing and AR all
+  // return to where they were before the sale. A bounced cheque's payment is
+  // already 'reversed', so this looks at every payment on the sale.
+  const paymentIds = sale.payments.map(a => a.paymentId);
+  const chequeJournals = paymentIds.length ? await tx.journalEntry.findMany({
+    where: {
+      companyId: input.companyId,
+      sourceType: 'payment',
+      sourceId: { in: paymentIds.flatMap(id => [`${id}:cleared`, `${id}:bounced`]) },
+      status: 'posted',
+    },
+    select: { id: true },
+  }) : [];
+  for (const journal of chequeJournals) {
+    await reverseJournalEntry(tx, {
+      journalEntryId: journal.id,
+      companyId: input.companyId,
+      reversedBy: input.voidedBy,
+      reason: `Sale void: ${input.reason}`,
+    }, correlationId);
+  }
+
   // A coupon used on this sale gets its use back.
   const redemptions = await tx.couponRedemption.findMany({ where: { companyId: input.companyId, saleId: sale.id }, select: { id: true, couponId: true } });
   for (const r of redemptions) {
