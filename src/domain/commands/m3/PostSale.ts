@@ -31,6 +31,7 @@ import { consumePointsConfirmation } from '@/domain/loyalty/confirmations';
 import { earnPointsForSale, loyaltyAccounts, spendPointsForSale, TAKA_PER_POINT_SPENT } from '@/domain/loyalty/points';
 import { localDate, isoFromDate } from '@/domain/receivables/calendar';
 import { normalizeBdMobile } from '@/domain/receivables/phone';
+import { requireDistinctApproval, distinctApprovalAuditData, SALE_DISCOUNT_REQUEST_TYPE, type DistinctApproval } from '@/lib/approval/distinctApprover';
 
 export interface PostSaleInput {
   companyId: string;
@@ -63,12 +64,13 @@ export interface PostSaleInput {
   /** Send SMS due reminders for this sale (default true; the company policy must also be on). */
   dueRemindersEnabled?: boolean;
   /**
-   * The caller may approve a price reduction above the company's
-   * sale_discount_threshold (route: holds approval.resolve for the branch).
-   * Without it, selling below the products' default prices by more than the
-   * threshold, in total, is refused.
+   * An approved 'sale_discount' ApprovalRequest (src/lib/approval/distinctApprover.ts),
+   * resolved by someone other than the cashier. Needed when the sale is below
+   * the products' default prices by more than sale_discount_threshold, in
+   * total; without it such a sale is refused. Holding approval.resolve is not
+   * enough: nobody approves their own discount.
    */
-  discountApproved?: boolean;
+  discountApprovalRequestId?: string;
   /** A coupon code to apply to the whole sale. */
   couponCode?: string;
   /** The verified customer confirmation for a reward_points tender (src/domain/loyalty/confirmations.ts). */
@@ -319,12 +321,23 @@ export async function postSale(
 
   // Prices and discounts arrive from the till; the catalogue is the authority.
   // A reduction above the company threshold needs someone who can approve it.
-  if (priceReduction.gt(0) && !input.discountApproved) {
+  let discountApproval: DistinctApproval | null = null;
+  if (priceReduction.gt(0)) {
     const { sale_discount_threshold: threshold } = await getApprovalThresholds(input.companyId);
     if (priceReduction.gt(threshold)) {
-      throw new DomainError('APPROVAL_REQUIRED',
-        `This sale is ৳${priceReduction.toFixed(2)} below list price, above the ৳${new Prisma.Decimal(threshold).toFixed(2)} a cashier may give. Ask a manager to post it.`,
-        { price_reduction: priceReduction.toFixed(2), threshold }, 403);
+      // Base currency, like the approval's amount.
+      discountApproval = await requireDistinctApproval(tx, {
+        companyId: input.companyId, userId: input.cashierId, branchId: input.branchId,
+        requestType: SALE_DISCOUNT_REQUEST_TYPE, referenceType: 'sale',
+        amountBase: priceReduction.mul(input.exchangeRate), approvalRequestId: input.discountApprovalRequestId,
+        details: { price_reduction: priceReduction.toFixed(2), threshold },
+        missingMessage: `This sale is ৳${priceReduction.toFixed(2)} below list price, above the ৳${new Prisma.Decimal(threshold).toFixed(2)} you may give alone. Ask another manager to approve the discount, then post it with the approval.`,
+      });
+      // One approval releases one sale: its reference becomes the sale's
+      // client_txn_id, which is unique per company.
+      if (await tx.sale.findFirst({ where: { companyId: input.companyId, clientTxnId: discountApproval.referenceId }, select: { id: true } })) {
+        throw new DomainError('VALIDATION_FAILED', 'This discount approval has already been used for a sale', { approval_request_id: discountApproval.approvalRequestId }, 409);
+      }
     }
   }
 
@@ -464,7 +477,7 @@ export async function postSale(
   const sale = await tx.sale.create({
     data: {
       companyId: input.companyId, branchId: input.branchId, warehouseId: input.warehouseId,
-      referenceNo, clientTxnId: randomUUID(),
+      referenceNo, clientTxnId: discountApproval?.referenceId ?? randomUUID(),
       customerId: input.customerId ?? null,
       billerId: input.cashierId, cashierShiftId,
       saleStatus: 'completed',
@@ -476,6 +489,10 @@ export async function postSale(
       businessDate: input.businessDate, postedAt: new Date(),
     },
   });
+  if (discountApproval) {
+    await tx.auditLog.create({ data: distinctApprovalAuditData({ companyId: input.companyId, userId: input.cashierId, correlationId,
+      entityType: 'sale', entityId: sale.id, approval: discountApproval, amountBase: priceReduction.mul(input.exchangeRate) }) });
+  }
 
   if (coupon) {
     // Counted against the coupon's limit now, under a lock, so two sales cannot both take its last use.

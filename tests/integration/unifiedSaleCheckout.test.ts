@@ -50,14 +50,14 @@ async function setup(tx: Prisma.TransactionClient) {
   else await tx.featureFlag.create({ data: { companyId: COMPANY_ID, flagKey: 'credit_sales', enabled: true, rolloutRules: '{}', updatedBy: fx.user.id } });
   const base = { companyId: COMPANY_ID, branchId: warehouse.branchId, warehouseId: warehouse.id, cashierId: fx.user.id,
     currencyCode: 'BDT', exchangeRate: 1, businessDate: new Date() };
-  return { product, customer, base, discountApproved: true };
+  return { product, customer, base };
 }
 
 describe('one New Sale command: full, part and credit', () => {
   it('fully paid: 2 × 10,000 with a 1,000 line discount (5%) is stored as sold and owes nothing', async () => {
     await probe(async tx => {
       const s = await setup(tx);
-      const sale = await postSale(tx, { ...s.base, discountApproved: true,
+      const sale = await postSale(tx, { ...s.base,
         items: [{ productId: s.product.id, qty: 2, unitPrice: 10000, discountAmount: 1000 }],
         payments: [{ paymentMethod: 'cash', amount: 19000, financialAccountId: fx.cash.id }] }, randomUUID());
       expect(sale).toMatchObject({ subtotal: '20000', discountTotal: '1000', grandTotal: '19000' });
@@ -85,7 +85,7 @@ describe('one New Sale command: full, part and credit', () => {
   it('fully on credit: one due date for the whole total, uneven totals exact to the paisa', async () => {
     await probe(async tx => {
       const s = await setup(tx);
-      const sale = await postSale(tx, { ...s.base, customerId: s.customer.id, discountApproved: true,
+      const sale = await postSale(tx, { ...s.base, customerId: s.customer.id,
         items: [{ productId: s.product.id, qty: 1, unitPrice: 10000, discountAmount: 0.01 }], payments: [],
         paymentArrangement: { type: 'due', dueDate: '2099-02-01' } }, randomUUID());
       const rows = await tx.installment.findMany({ where: { saleId: sale.saleId } });
