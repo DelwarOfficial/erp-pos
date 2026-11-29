@@ -15,6 +15,7 @@ import { assertBranchAccess } from '@/lib/db/branchScope';
 import { getApprovalThresholds } from '@/lib/approval/thresholds';
 import { checkCumulativeThreshold, cumulativeAuditData } from '@/lib/approval/cumulative';
 import { requireMfaForAction } from '@/lib/auth/requireMfa';
+import { requireDistinctApproval, distinctApprovalAuditData, JOURNAL_ADJUSTMENT_REQUEST_TYPE, type DistinctApproval } from '@/lib/approval/distinctApprover';
 import { getCorrelationId } from '@/lib/http';
 
 const JournalLineSchema = z.object({
@@ -35,6 +36,9 @@ const PostJournalSchema = z.object({
   currency_code: z.string().length(3).default('BDT'),
   exchange_rate: z.number().positive().default(1),
   lines: z.array(JournalLineSchema).min(2),
+  // An approved 'journal_adjustment' request from another user, for a journal
+  // that takes the poster over journal_adjustment_threshold.
+  approval_request_id: z.string().uuid().optional(),
 });
 
 export async function GET(req: NextRequest) {
@@ -131,27 +135,8 @@ export async function POST(req: NextRequest) {
     const body = PostJournalSchema.parse(await req.json());
     // Lines may only name branches the poster can act in.
     for (const line of body.lines) if (line.branch_id) assertBranchAccess(line.branch_id, auth.ctx);
-    // A large manual adjustment needs someone who can approve it, with a fresh
-    // MFA check. Any amount used to post on journal.post alone.
     const total = body.lines.reduce((sum, l) => sum.plus(l.debit ?? 0), new Prisma.Decimal(0)).mul(body.exchange_rate ?? 1);
     const { journal_adjustment_threshold: threshold } = await runInTenantContext(auth.ctx, async () => getApprovalThresholds(auth.companyId));
-    // The poster's own manual journals of the last 24 hours count too, so a
-    // large adjustment split into sub-threshold pieces still needs approval
-    // once the running total crosses the threshold (workstream 7).
-    const cumulative = await runInTenantContext(auth.ctx, async () =>
-      checkCumulativeThreshold(db, 'journal', { companyId: auth.companyId, userId: auth.userId, amountBase: total, threshold }));
-    if (cumulative.required) {
-      try {
-        await requirePermission(auth, 'approval.resolve');
-      } catch (e) {
-        // One journal over the threshold is refused as before.
-        if (cumulative.single) throw e;
-        throw new DomainError('APPROVAL_REQUIRED',
-          `Your journals in the last 24 hours would total ${cumulative.cumulative}, above ${threshold}. Ask someone who can approve to post this one.`,
-          { threshold, amount_base: total.toFixed(2), cumulative_base: cumulative.cumulative }, 403);
-      }
-      await requireMfaForAction(req, 'journal_adjustment_approval');
-    }
     const requestHash = computeRequestHash({ method: 'POST', path: '/api/v1/journal-entries', body });
 
     const result = await runInTenantContext(auth.ctx, () =>
@@ -159,6 +144,32 @@ export async function POST(req: NextRequest) {
         withIdempotency(
           { idempotencyKey, operation: 'journal_entry.post', requestHash, companyId: auth.companyId, userId: auth.userId },
           async () => {
+            // The poster's own manual journals of the last 24 hours count
+            // toward the threshold (red-team workstream 7). The total is read
+            // inside this transaction after locking the poster's user row, so
+            // two journals posted at once are checked one after the other and
+            // the second sees the first; they cannot both pass on one stale total.
+            await tx.$queryRaw`SELECT id FROM users WHERE id = ${auth.userId} AND company_id = ${auth.companyId} FOR UPDATE`;
+            const cumulative = await checkCumulativeThreshold(tx, 'journal', { companyId: auth.companyId, userId: auth.userId, amountBase: total, threshold });
+            // Over it, another user must have approved this journal; holding
+            // approval.resolve no longer lets the poster approve their own.
+            let approval: DistinctApproval | null = null;
+            if (cumulative.required) {
+              approval = await requireDistinctApproval(tx, {
+                companyId: auth.companyId, userId: auth.userId,
+                requestType: JOURNAL_ADJUSTMENT_REQUEST_TYPE, referenceType: 'journal_entry',
+                amountBase: total, approvalRequestId: body.approval_request_id,
+                details: { threshold, cumulative_base: cumulative.cumulative },
+                missingMessage: cumulative.single
+                  ? `Journals over ${threshold} need another user's approval. Ask a manager to approve it, then post it with the approval.`
+                  : `Your journals in the last 24 hours would total ${cumulative.cumulative}, above ${threshold}. Ask a manager to approve this one, then post it with the approval.`,
+              });
+              // One approval releases one journal: its reference is the entry's source id.
+              if (await tx.journalEntry.findFirst({ where: { companyId: auth.companyId, sourceType: 'manual', sourceId: approval.referenceId }, select: { id: true } })) {
+                throw new DomainError('VALIDATION_FAILED', 'This approval has already been used for a journal', { approval_request_id: approval.approvalRequestId }, 409);
+              }
+              await requireMfaForAction(req, 'journal_adjustment_approval');
+            }
             const result = await postJournalEntry(tx, {
               companyId: auth.companyId,
               entryDate: new Date(body.entry_date),
@@ -167,7 +178,7 @@ export async function POST(req: NextRequest) {
               // Each manual entry is its own source. The fixed 'manual' id gave
               // every manual entry the same event key, so a company could post
               // only one manual journal ever.
-              sourceId: randomUUID(),
+              sourceId: approval?.referenceId ?? randomUUID(),
               description: body.description,
               currencyCode: body.currency_code,
               exchangeRate: body.exchange_rate,
@@ -187,6 +198,10 @@ export async function POST(req: NextRequest) {
             if (cumulative.required && !cumulative.single) {
               await tx.auditLog.create({ data: cumulativeAuditData({ companyId: auth.companyId, userId: auth.userId, correlationId, kind: 'journal',
                 entityType: 'journal_entry', entityId: result.journalEntryId, check: cumulative, amountBase: total }) });
+            }
+            if (approval) {
+              await tx.auditLog.create({ data: distinctApprovalAuditData({ companyId: auth.companyId, userId: auth.userId, correlationId,
+                entityType: 'journal_entry', entityId: result.journalEntryId, approval, amountBase: total }) });
             }
             return { status: 201, body: result, resourceType: 'journal_entry', resourceId: result.journalEntryId };
           },

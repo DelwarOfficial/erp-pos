@@ -2,8 +2,7 @@
 // session is stubbed; permissions are checked for real):
 //   - a company can post more than one manual journal (every manual entry
 //     used to share one event key, so the second one always failed);
-//   - an amount above the adjustment threshold needs approval.resolve, which
-//     a poster with journal.post alone does not have.
+//   - an amount above the adjustment threshold needs another user's approval.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
@@ -53,7 +52,7 @@ describe('manual journal entries', () => {
   it('refuses an adjustment above the threshold without approval rights', async () => {
     const res = await post(60_000);
     expect(res.status).toBe(403);
-    expect((await res.json()).error.message).toMatch(/approval\.resolve/);
+    expect((await res.json()).error.code).toBe('APPROVAL_REQUIRED');
   });
 });
 

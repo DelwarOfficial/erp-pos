@@ -53,6 +53,9 @@ export const PostSaleSchema = z.object({
   coupon_code: z.string().trim().min(1).max(40).optional(),
   // The customer's verified one-time code for a reward_points tender.
   points_confirmation_id: z.string().uuid().optional(),
+  // An approved 'sale_discount' request from another user, for a sale further
+  // below list price than sale_discount_threshold.
+  discount_approval_id: z.string().uuid().optional(),
 });
 export type PostSaleBody = z.infer<typeof PostSaleSchema>;
 
@@ -64,9 +67,9 @@ function arrangement(body: PostSaleBody): PaymentArrangement | undefined {
   return { type: 'installments', installments: a.installments.map(i => ({ dueDate: i.due_date, amount: i.amount })) };
 }
 
-export function postSaleInput(body: PostSaleBody, auth: { companyId: string; userId: string }, discountApproved = false): PostSaleInput {
+export function postSaleInput(body: PostSaleBody, auth: { companyId: string; userId: string }): PostSaleInput {
   return {
-    discountApproved,
+    discountApprovalRequestId: body.discount_approval_id,
     companyId: auth.companyId,
     branchId: body.branch_id,
     warehouseId: body.warehouse_id,

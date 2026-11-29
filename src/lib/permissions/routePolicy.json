@@ -1409,8 +1409,7 @@
     "file": "v1/journal-entries/route.ts",
     "method": "POST",
     "permissions": [
-      "journal.post",
-      "approval.resolve"
+      "journal.post"
     ],
     "exception": null
   },
