@@ -696,9 +696,9 @@
     "semantic_hash": ""
   },
   "src/app/(erp)/dashboard/pos/page.tsx": {
-    "mtime": 1795712453.8333838,
-    "seen": 1795933897.2487373,
-    "ast_hash": "5ddabfc60de1ac7b111a9f70283b9a85",
+    "mtime": 1795950989.2843978,
+    "seen": 1795964402.2563858,
+    "ast_hash": "418677487ea82ae214258d33a1be6253",
     "semantic_hash": ""
   },
   "src/app/(erp)/dashboard/products/[id]/page.tsx": {
@@ -2778,8 +2778,8 @@
     "semantic_hash": ""
   },
   "src/lib/access/service.ts": {
-    "mtime": 1795950307.421805,
-    "seen": 1795950674.248109,
+    "mtime": 1795950702.4306228,
+    "seen": 1795964402.3108096,
     "ast_hash": "5b534e4d9a8738fc4830f877976d7d28",
     "semantic_hash": ""
   },
@@ -2934,8 +2934,8 @@
     "semantic_hash": ""
   },
   "src/lib/auth/requireMfa.ts": {
-    "mtime": 1795950307.421805,
-    "seen": 1795950674.2494116,
+    "mtime": 1795950702.4316235,
+    "seen": 1795964402.3147671,
     "ast_hash": "c5cfdeb8c10c8f3d546a80cff45db8a1",
     "semantic_hash": ""
   },
@@ -3384,9 +3384,9 @@
     "semantic_hash": ""
   },
   "tests/integration/accessControl.test.ts": {
-    "mtime": 1795950397.071488,
-    "seen": 1795950674.25376,
-    "ast_hash": "71a60ef9adefa087d29e44c3c4d0b95f",
+    "mtime": 1795950702.4316235,
+    "seen": 1795964402.327802,
+    "ast_hash": "53fc5c4c347efc07a1e06ab9770b0f17",
     "semantic_hash": ""
   },
   "tests/integration/accessQueryCount.test.ts": {
@@ -4512,15 +4512,15 @@
     "semantic_hash": ""
   },
   "public/locales/bn-BD/ui.json": {
-    "mtime": 1795712589.3893223,
-    "seen": 1795933897.233146,
-    "ast_hash": "b0a0b50dec8b29f53bd3c362a0d5e7c2",
+    "mtime": 1795950989.3263712,
+    "seen": 1795964402.241657,
+    "ast_hash": "5e37e7390b7fc7fdfa5f84a7753b50f2",
     "semantic_hash": ""
   },
   "public/locales/en-BD/ui.json": {
-    "mtime": 1795712589.3883226,
-    "seen": 1795933897.2332928,
-    "ast_hash": "9c630b145c60ea61eb668f3935794e29",
+    "mtime": 1795950989.3243713,
+    "seen": 1795964402.2418046,
+    "ast_hash": "ec3daba833c143a0b44417d6556a340b",
     "semantic_hash": ""
   },
   "src/components/i18n/I18nProvider.tsx": {
@@ -5220,9 +5220,9 @@
     "semantic_hash": ""
   },
   "src/app/(erp)/dashboard/approvals/page.tsx": {
-    "mtime": 1795584638.0305412,
-    "seen": 1795680589.908983,
-    "ast_hash": "90ae67d77c63f8b9000318a2410530bf",
+    "mtime": 1795950958.5937648,
+    "seen": 1795964402.2518756,
+    "ast_hash": "898ebf24cdad285f0dfb3a2fcd00fb2f",
     "semantic_hash": ""
   },
   "tests/e2e/large-refund-approval.spec.ts": {
@@ -5280,9 +5280,9 @@
     "semantic_hash": ""
   },
   "tests/integration/stepUpMfa.test.ts": {
-    "mtime": 1795950506.4956617,
-    "seen": 1795950674.2563279,
-    "ast_hash": "82813385076d7cbe4a5a08a55d4052c3",
+    "mtime": 1795950702.4316235,
+    "seen": 1795964402.3351793,
+    "ast_hash": "04609a9adbc9c9c525c5daae725b545b",
     "semantic_hash": ""
   },
   "src/domain/refunds/saleRefunds.ts": {
@@ -5409,6 +5409,18 @@
     "mtime": 1795936164.9647756,
     "seen": 1795936197.8774512,
     "ast_hash": "e6703c0c5dd4bbf7c12e890d0080ec75",
+    "semantic_hash": ""
+  },
+  "src/components/pos/DiscountApprovalDialog.tsx": {
+    "mtime": 1795950927.668982,
+    "seen": 1795964402.2928278,
+    "ast_hash": "2e5d17afc751deb225a041f0518cb4fd",
+    "semantic_hash": ""
+  },
+  "src/components/pos/OpenShiftPanel.tsx": {
+    "mtime": 1795950927.6251397,
+    "seen": 1795964402.2929604,
+    "ast_hash": "de26b24ad913f895fdf7ad98b9ba433a",
     "semantic_hash": ""
   }
 }
