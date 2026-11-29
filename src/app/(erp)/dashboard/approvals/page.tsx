@@ -28,6 +28,13 @@ function describe(row: ApprovalRow, payload: Record<string, unknown>) {
     return { title: `Large refund on sale ${sale}`,
       detail: `Returns and refunds on this sale up to ${formatMoney(String(payload.refund_total ?? '0'))}${typeof payload.customer === 'string' ? ` for ${payload.customer}` : ''}.` };
   }
+  const reason = typeof payload.reason === 'string' && payload.reason ? ` Reason: ${payload.reason}` : '';
+  if (row.requestType === 'sale_discount') {
+    return { title: 'Discount on a sale', detail: `Up to ${formatMoney(String(payload.amount_base ?? '0'))} below list price. You cannot approve your own.${reason}` };
+  }
+  if (row.requestType === 'journal_adjustment') {
+    return { title: 'Manual journal', detail: `Up to ${formatMoney(String(payload.amount_base ?? '0'))}. You cannot approve your own.${reason}` };
+  }
   return { title: row.requestType.replaceAll('_', ' '), detail: `${row.referenceType.replaceAll('_', ' ')} ${row.referenceId.slice(0, 8)}` };
 }
 

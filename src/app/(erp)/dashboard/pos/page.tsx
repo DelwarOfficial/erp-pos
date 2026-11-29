@@ -28,6 +28,8 @@ import { EntityPicker, type BusinessEntity } from '@/components/shared/EntityPic
 import { QuickCreateCustomer, type CreatedCustomer } from '@/components/customers/QuickCreateCustomer';
 import { useDashboardSession } from '@/components/dashboard/session';
 import { OfflineSaleScreen, OfflineTillPanel, useOnline } from '@/components/pos/OfflineTill';
+import { OpenShiftPanel } from '@/components/pos/OpenShiftPanel';
+import { DiscountApprovalDialog } from '@/components/pos/DiscountApprovalDialog';
 
 interface Product {
   id: string;
@@ -107,6 +109,12 @@ interface CashierShiftOption {
   opened_at: string;
 }
 
+/** The sale was refused until another user approves its discount (POST /api/v1/approvals). */
+function needsDiscountApproval(body: unknown): body is { error: { details: { amount_base: string } } } {
+  const error = (body as { error?: { code?: string; details?: { request_type?: string; amount_base?: unknown } } } | null)?.error;
+  return error?.code === 'APPROVAL_REQUIRED' && error.details?.request_type === 'sale_discount' && error.details.amount_base != null;
+}
+
 const PAYMENT_METHODS = ['cash', 'card', 'bkash', 'nagad', 'rocket', 'bank_transfer'] as const;
 // A split payment can also be a gift card, identified by its code.
 // and, for a registered customer, reward points (1 point = ৳1, whole points).
@@ -143,6 +151,10 @@ export default function POSPage() {
   const [reminders, setReminders] = useState(true);
   const [schedulePreview, setSchedulePreview] = useState<{ signature: string; quote: QuoteResult | null; error: string } | null>(null);
   const [revised, setRevised] = useState<{ from: string; to: string } | null>(null);
+  // A discount above the cashier's limit: the amount to approve, and the
+  // approval another user gave (attached to this cart only).
+  const [discountNeed, setDiscountNeed] = useState<{ amountBase: string } | null>(null);
+  const [discountApprovalId, setDiscountApprovalId] = useState('');
   const [pricingError, setPricingError] = useState('');
   const [pricingAttempt, setPricingAttempt] = useState(0);
   const saleRetry = useRef<{ payload: string; key: string } | null>(null);
@@ -281,10 +293,12 @@ export default function POSPage() {
         if (cancelled) return;
         setWarehouses(wh.items ?? []);
         setFinancialAccounts((fa.items ?? []).filter((a: FinancialAccountOption) => a.is_active));
-        setCashierShifts(cs.items ?? []);
-        // Auto-pick first open shift if only one is available
-        if ((cs.items ?? []).length === 1) {
-          const s = cs.items[0];
+        // Only the cashier's own shift can take their cash.
+        const own = (cs.items ?? []).filter((s: CashierShiftOption) => s.cashier?.id === session?.id);
+        setCashierShifts(own);
+        // Auto-pick the shift if there is only one
+        if (own.length === 1) {
+          const s = own[0];
           setCashierShiftId(s.id);
           if (s.branch?.id) setBranchId(s.branch.id);
           if (s.warehouse?.id) setWarehouseId(prev => prev || s.warehouse.id);
@@ -298,7 +312,7 @@ export default function POSPage() {
       })
       .finally(() => { if (!cancelled) setOptionsLoading(false); });
     return () => { cancelled = true; };
-  }, [optionsAttempt, t]);
+  }, [optionsAttempt, session?.id, t]);
 
   // Debounced product search — no N+1 (single fetch per query).
   useEffect(() => {
@@ -464,8 +478,11 @@ export default function POSPage() {
     ...(couponCode ? { coupon_code: couponCode } : {}),
     ...(confirmedPoints ? { points_confirmation_id: confirmedPoints } : {}),
     ...(timing === 'full' ? {} : { payment_arrangement: arrangement(), due_reminders_enabled: reminders }),
+    ...(discountApprovalId ? { discount_approval_id: discountApprovalId } : {}),
+  }), [branchId, warehouseId, cashierShiftId, customer, cart, paymentsFor, couponCode, confirmedPoints, timing, arrangement, reminders, discountApprovalId]);
 
-  }), [branchId, warehouseId, cashierShiftId, customer, cart, paymentsFor, couponCode, confirmedPoints, timing, arrangement, reminders]);
+  // An approval covers the cart it was asked for; a changed cart asks again.
+  useEffect(() => { setDiscountApprovalId(''); }, [cart]);
 
   /** What is wrong with the sale before it can be sent, or null. */
   const saleProblem = useCallback((): string | null => {
@@ -483,6 +500,7 @@ export default function POSPage() {
     if (timing !== 'full' && !customer) return t('err.credit_customer');
     const payments = paymentsFor();
     if (payments.length && !financialAccountId) return t('err.account');
+    if (payments.some(payment => payment.payment_method === 'cash') && !cashierShifts.some(s => s.branch?.id === branchId)) return t('err.shift');
     if (payments.some(payment => !payment.financial_account_id || toPaisa(payment.amount) === null || payment.amount <= 0
         || (payment.payment_method === 'gift_card' && !('method_reference' in payment && payment.method_reference)))) return t('err.tenders');
     if (payments.some(payment => payment.payment_method === 'reward_points') && (!customer
@@ -494,7 +512,7 @@ export default function POSPage() {
     if (timing !== 'full' && scheduleMode === 'custom' && customRows.some(row => !row.due_date || toPaisa(row.amount) === null)) return t('err.custom_rows');
     return null;
    
-  }, [cart, warehouseId, branchId, pricingReady, timing, customer, paymentsFor, financialAccountId, remainingPaisa, grandPaisa, scheduleMode, customRows, confirmedPoints, t]);
+  }, [cart, warehouseId, branchId, pricingReady, timing, customer, paymentsFor, financialAccountId, remainingPaisa, grandPaisa, scheduleMode, customRows, confirmedPoints, cashierShifts, t]);
 
   // Schedule preview: the server's own quote of this exact sale, refreshed
   // whenever the cart, discounts, amount paid now or schedule change.
@@ -529,7 +547,10 @@ export default function POSPage() {
       if (confirmedTotal === undefined) {
         const q = await apiFetch('/api/v1/sales/quote', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': `quote-${crypto.randomUUID()}` }, body: payload });
         const quote = await q.json();
-        if (!q.ok) { toast.error(t('err.save', { reason: quote?.error?.message ?? t('err.save_generic') })); return; }
+        if (!q.ok) {
+          if (needsDiscountApproval(quote)) { setDiscountNeed({ amountBase: String(quote.error.details.amount_base) }); return; }
+          toast.error(t('err.save', { reason: quote?.error?.message ?? t('err.save_generic') })); return;
+        }
         if (toPaisa(Number(quote.grand_total).toFixed(2)) !== toPaisa(Number(shownTotal).toFixed(2))) {
           setRevised({ from: shownTotal, to: quote.grand_total }); setPricingAttempt(value => value + 1); return;
         }
@@ -542,12 +563,13 @@ export default function POSPage() {
       });
       const data = await res.json();
       if (!res.ok) {
+        if (needsDiscountApproval(data)) { setDiscountNeed({ amountBase: String(data.error.details.amount_base) }); return; }
         toast.error(t('err.save', { reason: data?.error?.message ?? t('err.save_generic') }));
         return;
       }
       toast.success(t('saved_toast', { ref: data.referenceNo, amount: f.money(data.grandTotal) }));
       setPostedSale(data); saleRetry.current = null; setPrimaryAmount(''); setTenders([]); setCustomer(null);
-      setCart([]); setCashReceived(''); setTiming('full'); setSchedulePreview(null);
+      setCart([]); setCashReceived(''); setTiming('full'); setSchedulePreview(null); setDiscountApprovalId('');
     } catch {
       // The request may have reached the server. Say so instead of inviting a blind retry.
       toast.error(t('err.network'));
@@ -594,6 +616,7 @@ export default function POSPage() {
 
   const canReadSales = session?.is_global || session?.permissions.includes('sale.read');
   const canReadShifts = session?.is_global || session?.permissions.includes('shift.read');
+  const canOpenShift = session?.is_global || session?.permissions.includes('shift.open');
   const cashReceivedNumber = Number(cashReceived);
   const cashDue = paymentMethod === 'cash' ? (primaryAmount === '' ? grandTotal : Number(primaryAmount)) : 0;
   const changeDue = cashReceived !== '' && Number.isFinite(cashReceivedNumber) ? cashReceivedNumber - cashDue : null;
@@ -690,7 +713,7 @@ export default function POSPage() {
                 ))}
               </SelectContent>
             </Select>
-            {!optionsLoading && !optionsError && cashierShifts.length === 0 && (
+            {!optionsLoading && !optionsError && cashierShifts.length === 0 && !canOpenShift && (
               <p id="shift-help" className="text-xs text-muted-foreground text-pretty">
                 {t('shift_none_help')}{' '}
                 {canReadShifts && <Link href="/dashboard/cashier" className="font-medium text-foreground underline underline-offset-4">{t('shift_open_link')}</Link>}
@@ -698,6 +721,11 @@ export default function POSPage() {
             )}
           </div>
         </div>
+        {!optionsLoading && !optionsError && canOpenShift && !cashierShifts.some(s => s.branch?.id === branchId) && (
+          <OpenShiftPanel key={`${branchId}-${warehouseId}`} branchId={branchId} warehouseId={warehouseId}
+            cashAccounts={financialAccounts.filter(account => account.account_type === 'cash')}
+            onOpened={shiftId => { setCashierShiftId(shiftId); setOptionsAttempt(value => value + 1); }} />
+        )}
       </section>
 
       <OfflineTillPanel branchId={branchId} warehouseId={warehouseId} canRegister={canRegisterTill}
@@ -1224,6 +1252,10 @@ export default function POSPage() {
       )}
 
       {/* The price changed between pricing the cart and posting: show the new total first. */}
+      <DiscountApprovalDialog need={discountNeed} branchId={branchId}
+        onApproved={setDiscountApprovalId}
+        onFinish={() => { setDiscountNeed(null); void handleCheckout(); }}
+        onClose={() => setDiscountNeed(null)} />
       <AlertDialog open={revised !== null} onOpenChange={open => { if (!open) setRevised(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
