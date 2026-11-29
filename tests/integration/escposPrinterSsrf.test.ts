@@ -18,6 +18,7 @@ import { GET } from '@/app/api/v1/print/escpos/[saleId]/route';
 import * as escpos from '@/lib/escpos';
 import { postSale } from '@/domain/commands/m3/PostSale';
 import { withTenant } from '@/lib/db/transaction';
+import { ensureOpenShift } from '../helpers/openShift';
 
 const db = new PrismaClient();
 const COMPANY_ID = 'e3c7a2b1-2c33-4e5f-9a41-7c8d9e0f1a23';
@@ -37,6 +38,7 @@ beforeAll(async () => {
   auth.current = { userId: user.id, companyId: COMPANY_ID, branchIds: [], accessScope: 'global', isGlobal: false,
     ctx: { companyId: COMPANY_ID, branchIds: [], allBranches: true, isGlobal: false, userId: user.id, correlationId: randomUUID(), requestId: randomUUID() } };
   const warehouseId = (await db.warehouse.create({ data: { companyId: COMPANY_ID, branchId: fx.branches[0].id, name: `PR-${randomUUID().slice(0, 6)}`, code: `PR${randomUUID().slice(0, 4)}` } })).id;
+  await ensureOpenShift(db, { companyId: COMPANY_ID, branchId: fx.branches[0].id, cashierId: user.id, warehouseId, cashAccountId: fx.cash.id });
   const category = await db.category.create({ data: { companyId: COMPANY_ID, name: `PR-${randomUUID().slice(0, 6)}`, code: `PR${randomUUID().slice(0, 4)}` } });
   const unit = await db.unit.create({ data: { companyId: COMPANY_ID, name: `Piece-${randomUUID().slice(0, 6)}`, code: `PR${randomUUID().slice(0, 4)}` } });
   const productId = (await db.product.create({ data: { companyId: COMPANY_ID, name: 'Service plan', code: `PR-${randomUUID().slice(0, 6)}`, productType: 'service', categoryId: category.id, unitId: unit.id } })).id;

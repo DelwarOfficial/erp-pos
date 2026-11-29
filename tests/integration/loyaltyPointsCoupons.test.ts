@@ -14,6 +14,7 @@ import { consumePointsConfirmation, requestPointsConfirmation, verifyPointsConfi
 import type { SmsGateway } from '@/lib/sms/gateway';
 import { ensureSyntheticIssuerTenant } from './helpers/disposableFixtures';
 import { runInTenantContext } from '@/lib/db/transaction';
+import { ensureOpenShift } from '../helpers/openShift';
 
 const db = new PrismaClient();
 const COMPANY_ID = 'c5d7e8f9-0a12-4c67-f890-b4c5d6e7f809';
@@ -50,6 +51,7 @@ async function setup(tx: Prisma.TransactionClient) {
   const branch = fx.branches[0];
   let warehouse = await tx.warehouse.findFirst({ where: { companyId: COMPANY_ID, branchId: branch.id } });
   if (!warehouse) warehouse = await tx.warehouse.create({ data: { companyId: COMPANY_ID, branchId: branch.id, code: 'WH-LY', name: 'LY', isActive: true } });
+  await ensureOpenShift(tx, { companyId: COMPANY_ID, branchId: branch.id, cashierId: fx.user.id, warehouseId: warehouse.id, cashAccountId: fx.cash.id });
   let unit = await tx.unit.findFirst({ where: { companyId: COMPANY_ID } });
   if (!unit) unit = await tx.unit.create({ data: { companyId: COMPANY_ID, code: 'pc', name: 'Piece' } });
   let category = await tx.category.findFirst({ where: { companyId: COMPANY_ID } });

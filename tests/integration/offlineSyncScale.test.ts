@@ -13,6 +13,7 @@ import { withTenant } from '@/lib/db/transaction';
 import { syncOfflineBatch, type OfflineSyncCommand } from '@/domain/offline/syncOfflineBatch';
 import { OFFLINE_SYNC_MAX_COMMANDS } from '@/lib/offline/syncLimits';
 import { ensureSyntheticIssuerTenant } from './helpers/disposableFixtures';
+import { ensureOpenShift } from '../helpers/openShift';
 
 const db = new PrismaClient();
 const COMPANY = randomUUID();
@@ -34,6 +35,7 @@ beforeAll(async () => {
   userId = fixture.user.id;
   const branchId = fixture.branches[0].id;
   warehouseId = (await db.warehouse.create({ data: { companyId: COMPANY, branchId, name: 'Offline WH', code: 'OSWH' } })).id;
+  await ensureOpenShift(db, { companyId: COMPANY, branchId, cashierId: userId, warehouseId, cashAccountId: fixture.cash.id });
   const category = await db.category.create({ data: { companyId: COMPANY, name: 'Offline', code: 'OSCAT' } });
   const unit = await db.unit.create({ data: { companyId: COMPANY, name: 'Piece', code: 'OSPC' } });
   productId = (await db.product.create({ data: { companyId: COMPANY, name: 'Offline item', code: 'OS-1', categoryId: category.id, unitId: unit.id, defaultPrice: 100, referenceCost: 60 } })).id;

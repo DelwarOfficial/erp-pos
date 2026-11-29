@@ -18,6 +18,7 @@ import { postSale } from '@/domain/commands/m3/PostSale';
 import { voidSale } from '@/domain/commands/m3/VoidSale';
 import { issueGiftCard } from '@/domain/commands/m6/Loyalty';
 import { ensureSyntheticIssuerTenant } from './helpers/disposableFixtures';
+import { ensureOpenShift } from '../helpers/openShift';
 
 const db = new PrismaClient();
 const COMPANY_ID = '7a2c3d4e-5f60-4b7c-9d8e-0f1a2b3c4d5e';
@@ -51,6 +52,7 @@ async function setup(tx: Prisma.TransactionClient) {
   const branch = fx.branches[0];
   let warehouse = await tx.warehouse.findFirst({ where: { companyId: COMPANY_ID, branchId: branch.id } });
   if (!warehouse) warehouse = await tx.warehouse.create({ data: { companyId: COMPANY_ID, branchId: branch.id, code: 'WH-PT', name: 'PT warehouse', isActive: true } });
+  await ensureOpenShift(tx, { companyId: COMPANY_ID, branchId: branch.id, cashierId: fx.user.id, warehouseId: warehouse.id, cashAccountId: fx.cash.id });
   let unit = await tx.unit.findFirst({ where: { companyId: COMPANY_ID } });
   if (!unit) unit = await tx.unit.create({ data: { companyId: COMPANY_ID, code: 'pc', name: 'Piece' } });
   let category = await tx.category.findFirst({ where: { companyId: COMPANY_ID } });

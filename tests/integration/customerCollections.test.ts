@@ -16,6 +16,7 @@ import { collectCustomerPayment } from '@/domain/receivables/CollectCustomerPaym
 import { installmentBalances } from '@/domain/receivables/balances';
 import { addDays, localDate } from '@/domain/receivables/calendar';
 import { ensureSyntheticIssuerTenant } from './helpers/disposableFixtures';
+import { ensureOpenShift } from '../helpers/openShift';
 
 const db = new PrismaClient();
 const A = randomUUID();
@@ -65,6 +66,7 @@ beforeAll(async () => {
       update: { enabled: true }, create: { companyId, flagKey: 'credit_sales', enabled: true, updatedBy: user } });
   }
   warehouseId = (await db.warehouse.create({ data: { companyId: A, branchId: fx.branches[0].id, name: 'Credit WH', code: 'CCWH' } })).id;
+  await ensureOpenShift(db, { companyId: A, branchId: fx.branches[0].id, cashierId: fx.user.id, warehouseId, cashAccountId: fx.cash.id });
   const category = await db.category.create({ data: { companyId: A, name: 'Credit', code: 'CCCAT' } });
   const unit = await db.unit.create({ data: { companyId: A, name: 'Piece', code: 'CCPC' } });
   // A service needs no stock, so any number of sales can be made from it.
