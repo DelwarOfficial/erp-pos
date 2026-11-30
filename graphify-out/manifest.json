@@ -2111,12 +2111,6 @@
     "ast_hash": "3e9c9086032d9e417452522eaee3554a",
     "semantic_hash": ""
   },
-  "src/components/shared/Quantity.tsx": {
-    "mtime": 1791030165.8431103,
-    "seen": 1791098939.9056935,
-    "ast_hash": "daaf311f0808f42ef0343548a1efb028",
-    "semantic_hash": ""
-  },
   "src/components/shared/StateList.tsx": {
     "mtime": 1794846549.7310612,
     "seen": 1794861194.666759,
@@ -4512,15 +4506,15 @@
     "semantic_hash": ""
   },
   "public/locales/bn-BD/ui.json": {
-    "mtime": 1796038151.08846,
-    "seen": 1796044142.0637653,
-    "ast_hash": "c36fd70450f89253bd6223484cbb558d",
+    "mtime": 1796049385.0918317,
+    "seen": 1796049497.5974336,
+    "ast_hash": "cbed9b1603170433f9870db608213078",
     "semantic_hash": ""
   },
   "public/locales/en-BD/ui.json": {
-    "mtime": 1796038151.08846,
-    "seen": 1796044142.0638618,
-    "ast_hash": "42fedf843f98f6588d93746835c38b2a",
+    "mtime": 1796049385.0918317,
+    "seen": 1796049497.5976627,
+    "ast_hash": "ac0707c06d5b4fc880efeba9ef290a89",
     "semantic_hash": ""
   },
   "src/components/i18n/I18nProvider.tsx": {
@@ -4716,9 +4710,9 @@
     "semantic_hash": ""
   },
   "docs/user-guide/bn/README.md": {
-    "mtime": 1794918759.2783978,
-    "seen": 1794921279.8790977,
-    "ast_hash": "64e2093fae904cd28d172dc7d99d3e3e",
+    "mtime": 1796049385.0918317,
+    "seen": 1796049497.7347898,
+    "ast_hash": "07fce3e789ad24887bdca4d6e1e768f8",
     "semantic_hash": ""
   },
   "docs/user-guide/bn/START.md": {
@@ -4938,9 +4932,9 @@
     "semantic_hash": ""
   },
   "docs/README.md": {
-    "mtime": 1795000742.7021813,
-    "seen": 1795000764.613087,
-    "ast_hash": "4c728ad75db6bfcfc960b85a33061899",
+    "mtime": 1796049385.0918317,
+    "seen": 1796049497.7254996,
+    "ast_hash": "3328a6db53dd56c2fc901226c40b76dd",
     "semantic_hash": ""
   },
   "docs/audits/2026-11-18-database-performance.md": {
@@ -5466,27 +5460,27 @@
     "semantic_hash": ""
   },
   "src/app/(erp)/dashboard/accounting/policies/page.tsx": {
-    "mtime": 1796044039.1311557,
-    "seen": 1796044142.0674968,
+    "mtime": 1796044250.3259091,
+    "seen": 1796049497.6203532,
     "ast_hash": "8b00ce79fa74821ca056fda5d8f9845a",
     "semantic_hash": ""
   },
   "src/app/(erp)/dashboard/accounting/policies/policyDraft.ts": {
-    "mtime": 1796044039.1329472,
-    "seen": 1796044142.067498,
+    "mtime": 1796044250.3259091,
+    "seen": 1796049497.6203551,
     "ast_hash": "d5020dac6c25d5c222a734c6867d859e",
     "semantic_hash": ""
   },
   "tests/e2e/accounting-policy-page.spec.ts": {
-    "mtime": 1796044085.743528,
-    "seen": 1796044142.0931911,
-    "ast_hash": "1277bc31bef25d9206bb5dff0f0186ff",
+    "mtime": 1796044250.326905,
+    "seen": 1796049497.6952896,
+    "ast_hash": "26a64d750172f476ce028d574b2537b6",
     "semantic_hash": ""
   },
   "tests/unit/policyDraft.test.ts": {
-    "mtime": 1796044055.3654041,
-    "seen": 1796044142.100725,
-    "ast_hash": "14101c15d1eea1b0b1a01901c501467e",
+    "mtime": 1796044250.326905,
+    "seen": 1796049497.717002,
+    "ast_hash": "c97705179e18ea4c75e0ba6ba2cb04a1",
     "semantic_hash": ""
   }
 }
