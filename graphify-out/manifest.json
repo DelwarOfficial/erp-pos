@@ -2478,9 +2478,9 @@
     "semantic_hash": ""
   },
   "src/domain/commands/m3/CashierShift.ts": {
-    "mtime": 1794920888.6087253,
-    "seen": 1794921279.8123903,
-    "ast_hash": "b449a81e7eece845877c26aec08728e5",
+    "mtime": 1796031150.9372423,
+    "seen": 1796031302.8181224,
+    "ast_hash": "3b6feaa17e5acbced02b8f4214c9bd83",
     "semantic_hash": ""
   },
   "src/domain/commands/m3/Payments.ts": {
@@ -2490,9 +2490,9 @@
     "semantic_hash": ""
   },
   "src/domain/commands/m3/PostSale.ts": {
-    "mtime": 1796029740.7611818,
-    "seen": 1796030155.6477842,
-    "ast_hash": "a077fad774569b3e76698fc2668b4dfe",
+    "mtime": 1796031172.6124134,
+    "seen": 1796031302.8181732,
+    "ast_hash": "85753f6ba40189fd87a690c7fb652b72",
     "semantic_hash": ""
   },
   "src/domain/commands/m3/PostSaleReturn.ts": {
@@ -2634,9 +2634,9 @@
     "semantic_hash": ""
   },
   "src/domain/offline/applyOfflineCommand.ts": {
-    "mtime": 1795098697.1073081,
-    "seen": 1795100948.8702137,
-    "ast_hash": "b498a0628411c561a13134a0871fe695",
+    "mtime": 1796031150.9105637,
+    "seen": 1796031302.8194387,
+    "ast_hash": "a31bacc206bf2d67a4692269624ed4aa",
     "semantic_hash": ""
   },
   "src/domain/offline/syncOfflineBatch.ts": {
@@ -3096,8 +3096,8 @@
     "semantic_hash": ""
   },
   "src/lib/inventory/reservationExpiry.ts": {
-    "mtime": 1796030035.568971,
-    "seen": 1796030155.653294,
+    "mtime": 1796030691.7679393,
+    "seen": 1796031117.7254777,
     "ast_hash": "8a92eee0bb73a16d3058249d840e459a",
     "semantic_hash": ""
   },
@@ -5430,8 +5430,8 @@
     "semantic_hash": ""
   },
   "tests/integration/reservationExpiry.test.ts": {
-    "mtime": 1796030028.4979367,
-    "seen": 1796030155.6590285,
+    "mtime": 1796030691.7689373,
+    "seen": 1796031117.731317,
     "ast_hash": "6dc551addd643dfd271580c91fba1d4e",
     "semantic_hash": ""
   },
@@ -5445,6 +5445,12 @@
     "mtime": 1796029740.7611818,
     "seen": 1796030155.6572444,
     "ast_hash": "4459f21d6b4513db8e91fce26af99a5c",
+    "semantic_hash": ""
+  },
+  "tests/integration/offlineLateShiftSync.test.ts": {
+    "mtime": 1796030992.1930785,
+    "seen": 1796031117.7307348,
+    "ast_hash": "9793961f2b41e4de0aba0dab35bb81b7",
     "semantic_hash": ""
   }
 }

@@ -14,7 +14,7 @@
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { postSale } from '@/domain/commands/m3/PostSale';
-import { openCashierShift, closeCashierShift } from '@/domain/commands/m3/CashierShift';
+import { openCashierShift, closeCashierShift, settleLateOfflineCash } from '@/domain/commands/m3/CashierShift';
 import { DomainError } from '@/lib/errors/codes';
 import { OFFLINE_CLOCK_SKEW_MS, OFFLINE_MAX_AGE_MS } from '@/lib/offline/syncLimits';
 
@@ -114,6 +114,7 @@ export async function applyOfflineCommand(
         warehouseId: payload.warehouse_id,
         cashierId: params.userId,
         cashierShiftId: payload.cashier_shift_id,
+        offlineShiftCashierId: payload.cashier_id ?? params.userId,
         customerId: payload.customer_id,
         currencyCode: payload.currency_code,
         exchangeRate: payload.exchange_rate,
@@ -134,6 +135,7 @@ export async function applyOfflineCommand(
           methodReference: payment.method_reference,
         })),
       }, correlationId);
+      if (sale.closedShiftId) await settleLateOfflineCash(tx, { companyId: params.companyId, saleId: sale.saleId, postedBy: params.userId }, correlationId);
       if (adopted) {
         await tx.auditLog.create({ data: { companyId: params.companyId, userId: params.userId, correlationId, action: 'offline.sale_posted_by_manager',
           entityType: 'sale', entityId: sale.saleId, afterValue: JSON.stringify({ original_cashier_id: adopted.originalCashierId,

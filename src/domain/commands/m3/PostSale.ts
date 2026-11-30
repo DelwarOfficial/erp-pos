@@ -41,6 +41,8 @@ export interface PostSaleInput {
   warehouseId: string;
   cashierId: string;
   cashierShiftId?: string;
+  /** Set for a sale an offline till captured: the cashier whose shift it was taken in. */
+  offlineShiftCashierId?: string;
   customerId?: string;
   currencyCode: string;
   exchangeRate: number;
@@ -93,6 +95,8 @@ export interface PostSaleResult {
   eventId: string; // business_event.id — used by risk assessment hook
   /** Reward points the customer earned on this sale. */
   pointsEarned?: number;
+  /** Set when an offline sale went to a shift that has since closed; that shift needs correcting. */
+  closedShiftId?: string;
 }
 
 const SALE_READ_BATCH_SIZE = 500;
@@ -141,7 +145,31 @@ export async function postSale(
   // shift, so a cash sale outside one made the drawer variance wrong.
   // Non-cash sales keep working without a shift.
   let cashierShiftId: string | null = null;
-  if (input.cashierShiftId) {
+  // Set when an offline sale lands in a shift that has since closed.
+  let closedShiftId: string | undefined;
+  if (input.offlineShiftCashierId) {
+    // An offline till sends its sales later, sometimes after the shift they
+    // were taken in has closed. The sale goes to the shift that was open when
+    // it was taken; the caller then corrects that shift's count
+    // (settleLateOfflineCash). A sale taken outside every shift is refused.
+    // Failing that (a till clock running fast, or a manager posting for a
+    // cashier who has left), the posting cashier's open shift takes it, as
+    // before.
+    const at = input.businessDate;
+    const shift = await tx.cashierShift.findFirst({
+      where: { companyId: input.companyId, branchId: input.branchId, cashierId: input.offlineShiftCashierId,
+        ...(input.cashierShiftId && { id: input.cashierShiftId }),
+        openedAt: { lte: at }, OR: [{ status: 'open' }, { closedAt: { gte: at } }] },
+      select: { id: true, status: true }, orderBy: { openedAt: 'desc' },
+    }) ?? await tx.cashierShift.findFirst({
+      where: { companyId: input.companyId, branchId: input.branchId, cashierId: input.cashierId, status: 'open',
+        ...(input.cashierShiftId && { id: input.cashierShiftId }) },
+      select: { id: true, status: true }, orderBy: { openedAt: 'desc' },
+    });
+    if (!shift) throw new DomainError('NO_OPEN_SHIFT', 'This offline sale was taken when the cashier had no open shift in this branch', { captured_at: at.toISOString() }, 409);
+    cashierShiftId = shift.id;
+    if (shift.status !== 'open') closedShiftId = shift.id;
+  } else if (input.cashierShiftId) {
     cashierShiftId = await requireOwnOpenShift(tx, { companyId: input.companyId, branchId: input.branchId, userId: input.cashierId, shiftId: input.cashierShiftId });
   } else if (input.payments.some(payment => payment.paymentMethod === 'cash')) {
     const shift = await tx.cashierShift.findFirst({
@@ -834,6 +862,6 @@ export async function postSale(
     subtotal: subtotal.toString(), discountTotal: discountTotal.toString(),
     taxTotal: taxTotal.toString(), grandTotal: grandTotal.toString(),
     baseGrandTotal: baseGrandTotal.toString(), paymentCount, itemCount: saleItemsData.length,
-    eventId, pointsEarned,
+    eventId, pointsEarned, closedShiftId,
   };
 }

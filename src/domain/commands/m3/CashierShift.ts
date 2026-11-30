@@ -194,3 +194,57 @@ export async function closeCashierShift(
     countedCash: input.countedClosingCash,
   };
 }
+
+/**
+ * Corrects a closed shift for an offline cash sale that synced after the
+ * shift closed but was taken while it was open.
+ *
+ * The drawer count at close already held that cash, while expected cash did
+ * not include it, so the close booked it as an overage (or hid part of a
+ * shortage). The sale has now posted Dr cash for it a second time. This raises
+ * the shift's expected cash by the sale's cash, lowers its variance by the same,
+ * and posts Dr cash over/short, Cr drawer cash, so cash is counted once and
+ * the over/short account no longer holds the sale.
+ */
+export async function settleLateOfflineCash(
+  tx: Prisma.TransactionClient,
+  input: { companyId: string; saleId: string; postedBy: string },
+  correlationId: string,
+): Promise<{ shiftId: string; amount: string } | null> {
+  const payments = await tx.payment.findMany({
+    where: { companyId: input.companyId, paymentMethod: 'cash', paymentStatus: 'posted', direction: 'incoming',
+      allocations: { some: { saleId: input.saleId } }, cashierShiftId: { not: null } },
+    select: { amount: true, baseAmount: true, cashierShiftId: true },
+  });
+  const shiftId = payments[0]?.cashierShiftId;
+  if (!shiftId) return null;
+  const shift = await tx.cashierShift.findFirst({ where: { id: shiftId, companyId: input.companyId } });
+  if (!shift || shift.status === 'open') return null;
+
+  const amount = payments.reduce((s, p) => s.plus(p.amount), new Prisma.Decimal(0)).toDecimalPlaces(2);
+  const base = payments.reduce((s, p) => s.plus(p.baseAmount), new Prisma.Decimal(0)).toDecimalPlaces(2);
+  const [policy, drawer] = await Promise.all([
+    tx.accountingPolicy.findUnique({ where: { companyId: input.companyId }, select: { cashOverShortAccountId: true } }),
+    tx.financialAccount.findFirst({ where: { id: shift.cashAccountId, companyId: input.companyId }, select: { id: true, chartOfAccountId: true } }),
+  ]);
+  if (!policy?.cashOverShortAccountId || !drawer) {
+    throw new DomainError('VALIDATION_FAILED', 'Set the cash over/short account in the accounting policy before syncing sales into a closed shift', {}, 409);
+  }
+  const expected = new Prisma.Decimal(shift.expectedClosingCash ?? shift.openingFloat).plus(amount);
+  const variance = new Prisma.Decimal(shift.variance ?? 0).minus(amount);
+  await tx.cashierShift.update({ where: { id: shift.id }, data: { expectedClosingCash: expected, variance } });
+  await postJournalEntry(tx, {
+    companyId: input.companyId, entryDate: new Date(),
+    postingKind: 'cash_over_short', sourceType: 'cashier_shift', sourceId: `${shift.id}:late:${input.saleId}`,
+    description: `Offline cash sale synced after the shift opened ${shift.openedAt.toISOString().slice(0, 16).replace('T', ' ')} UTC had closed`,
+    currencyCode: 'BDT', exchangeRate: 1, createdBy: input.postedBy,
+    lines: [
+      { chartOfAccountId: policy.cashOverShortAccountId, branchId: shift.branchId, debit: base, credit: 0 },
+      { chartOfAccountId: drawer.chartOfAccountId, financialAccountId: drawer.id, branchId: shift.branchId, debit: 0, credit: base },
+    ],
+  }, correlationId);
+  await tx.auditLog.create({ data: { companyId: input.companyId, userId: input.postedBy, correlationId,
+    action: 'cashier_shift.late_offline_sale', entityType: 'cashier_shift', entityId: shift.id,
+    afterValue: JSON.stringify({ sale_id: input.saleId, amount: amount.toFixed(2), expected: expected.toFixed(2), variance: variance.toFixed(2) }) } });
+  return { shiftId: shift.id, amount: amount.toFixed(2) };
+}
