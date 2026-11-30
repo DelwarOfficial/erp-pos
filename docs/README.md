@@ -22,7 +22,9 @@ Maintain all project documentation in this `docs/` directory. Use the existing s
 | [user-guide/bn/](user-guide/bn/) | Bengali chapters, tutorials, verification notes and e-book exports |
 | `docs/` | Cross-cutting setup, integration and UI documentation |
 
-Existing cross-cutting references include the [UI design system](ui-design-system.md), [UI debugging audit](ui-taste-debug-audit.md), [inline customer checkout](inline-customer-checkout.md), [provider integrations](provider-integration-guide.md) and [MariaDB migration runbook](mariadb-migration-runbook.md).
+Existing cross-cutting references include the [UI design system](ui-design-system.md), [UI debugging audit](ui-taste-debug-audit.md), [inline customer checkout](inline-customer-checkout.md), [provider integrations](provider-integration-guide.md) [MariaDB migration runbook](mariadb-migration-runbook.md) and [provider sandbox setup](provider-sandbox-setup.md).
+
+Dated UI audits, kept as historical evidence: [UI modernization audit](ui-modernization-audit.md), [missing controls audit](ui-missing-controls-audit.md) and [UI/UX v2 audit](ui-ux-v2-audit.md). The [PostgreSQL quickstart](postgres-quickstart.md) is historical; MariaDB is the production database.
 
 ## Required location exceptions
 
