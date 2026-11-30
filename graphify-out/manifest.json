@@ -486,8 +486,8 @@
     "semantic_hash": ""
   },
   "src/app/(erp)/dashboard/accounting/page.tsx": {
-    "mtime": 1796037984.9876854,
-    "seen": 1796038105.812927,
+    "mtime": 1796038151.0894597,
+    "seen": 1796044142.0674953,
     "ast_hash": "4d3a0f0467e3e497f765755dfbd52c37",
     "semantic_hash": ""
   },
@@ -4512,14 +4512,14 @@
     "semantic_hash": ""
   },
   "public/locales/bn-BD/ui.json": {
-    "mtime": 1796038076.97354,
-    "seen": 1796038105.8095293,
+    "mtime": 1796038151.08846,
+    "seen": 1796044142.0637653,
     "ast_hash": "c36fd70450f89253bd6223484cbb558d",
     "semantic_hash": ""
   },
   "public/locales/en-BD/ui.json": {
-    "mtime": 1796038076.9110653,
-    "seen": 1796038105.80958,
+    "mtime": 1796038151.08846,
+    "seen": 1796044142.0638618,
     "ast_hash": "42fedf843f98f6588d93746835c38b2a",
     "semantic_hash": ""
   },
@@ -5460,15 +5460,33 @@
     "semantic_hash": ""
   },
   "src/app/(erp)/dashboard/accounting/PolicyCard.tsx": {
-    "mtime": 1796037984.8628955,
-    "seen": 1796038105.812822,
-    "ast_hash": "7db9136a3ba15e8d41346ae9caafeaf5",
+    "mtime": 1796038151.0894597,
+    "seen": 1796044142.0673835,
+    "ast_hash": "8b25278375d4708508c07f954d84d3eb",
     "semantic_hash": ""
   },
   "src/app/(erp)/dashboard/accounting/policies/page.tsx": {
-    "mtime": 1796038039.3638713,
-    "seen": 1796038105.812928,
-    "ast_hash": "0fe9df5a67da9c9391ddd1e0fb4e0045",
+    "mtime": 1796044039.1311557,
+    "seen": 1796044142.0674968,
+    "ast_hash": "8b00ce79fa74821ca056fda5d8f9845a",
+    "semantic_hash": ""
+  },
+  "src/app/(erp)/dashboard/accounting/policies/policyDraft.ts": {
+    "mtime": 1796044039.1329472,
+    "seen": 1796044142.067498,
+    "ast_hash": "d5020dac6c25d5c222a734c6867d859e",
+    "semantic_hash": ""
+  },
+  "tests/e2e/accounting-policy-page.spec.ts": {
+    "mtime": 1796044085.743528,
+    "seen": 1796044142.0931911,
+    "ast_hash": "1277bc31bef25d9206bb5dff0f0186ff",
+    "semantic_hash": ""
+  },
+  "tests/unit/policyDraft.test.ts": {
+    "mtime": 1796044055.3654041,
+    "seen": 1796044142.100725,
+    "ast_hash": "14101c15d1eea1b0b1a01901c501467e",
     "semantic_hash": ""
   }
 }

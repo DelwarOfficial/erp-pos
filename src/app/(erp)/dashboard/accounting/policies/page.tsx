@@ -15,34 +15,9 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { LoadingState, ErrorState } from '@/components/shared/StateList';
 import { apiFetch } from '@/lib/api/client';
-
-/** Roles the PUT route accepts: [policy field from GET, request field for PUT]. */
-const CORE: Array<[string, string]> = [
-  ['inventoryAccountId', 'inventory_account_id'],
-  ['cogsAccountId', 'cogs_account_id'],
-  ['salesRevenueAccountId', 'sales_revenue_account_id'],
-  ['arAccountId', 'ar_account_id'],
-  ['apAccountId', 'ap_account_id'],
-];
-const OTHER: Array<[string, string]> = [
-  ['customerAdvanceAccountId', 'customer_advance_account_id'],
-  ['supplierAdvanceAccountId', 'supplier_advance_account_id'],
-  ['purchaseVarianceAccountId', 'purchase_variance_account_id'],
-  ['giftCardLiabilityAccountId', 'gift_card_liability_account_id'],
-  ['cashOverShortAccountId', 'cash_over_short_account_id'],
-  ['chequeClearingAccountId', 'cheque_clearing_account_id'],
-  ['chequeBounceFeeAccountId', 'cheque_bounce_fee_account_id'],
-  ['grniAccountId', 'grni_account_id'],
-  ['courierClearingAccountId', 'courier_clearing_account_id'],
-  ['serviceCogsAccountId', 'service_cogs_account_id'],
-  ['repairWipAccountId', 'repair_wip_account_id'],
-  ['roundingAccountId', 'rounding_account_id'],
-  ['openingBalanceEquityAccountId', 'opening_balance_equity_account_id'],
-  ['impairmentAllowanceAccountId', 'impairment_allowance_account_id'],
-];
+import { CORE, OTHER, findClashes, clashPartners, changedRoles, buildPolicyBody, type Saved } from './policyDraft';
 
 interface Account { id: string; code: string; name: string; account_class: string; is_active: boolean }
-type Saved = Record<string, string | null>;
 
 export default function AccountingPolicyPage() {
   const t = useTranslations('policy');
@@ -86,23 +61,16 @@ export default function AccountingPolicyPage() {
   useEffect(() => { load(); }, [load]);
 
   // Core roles that share an account with another core role, in the draft.
-  const clashes = useMemo(() => {
-    const seen = new Map<string, string[]>();
-    for (const [field] of CORE) {
-      const id = draft[field];
-      if (id) seen.set(id, [...(seen.get(id) ?? []), field]);
-    }
-    return new Set([...seen.values()].filter(f => f.length > 1).flat());
-  }, [draft]);
+  const clashes = useMemo(() => findClashes(draft), [draft]);
 
-  const changed = [...CORE, ...OTHER].filter(([field]) => draft[field] && draft[field] !== saved[field]);
+  const changed = changedRoles(draft, saved);
   const label = (field: string) => t(`role.${field}`);
 
   async function save() {
     if (clashes.size) { setSaveError(t('clash_block')); return; }
     setSaving(true); setSaveError(null);
     try {
-      const body = Object.fromEntries(changed.map(([field, key]) => [key, draft[field]]));
+      const body = buildPolicyBody(draft, saved);
       const res = await apiFetch('/api/v1/accounting-policies', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', 'Idempotency-Key': `policy-${crypto.randomUUID()}` },
@@ -148,7 +116,7 @@ export default function AccountingPolicyPage() {
           </select>
           {clash && (
             <p id={`${id}-clash`} className="mt-1 text-xs text-destructive">
-              {t('clash_with', { roles: CORE.filter(([f]) => f !== field && draft[f] === value).map(([f]) => label(f)).join(', ') })}
+              {t('clash_with', { roles: clashPartners(draft, field).map(label).join(', ') })}
             </p>
           )}
         </div>
