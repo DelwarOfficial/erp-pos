@@ -21,10 +21,6 @@
     "test:e2e:accessibility": "playwright test --project='Accessibility (axe)'",
     "seed": "tsx scripts/seed.ts",
     "worker": "tsx src/workers/index.ts",
-    "migrate:postgres": "bun run scripts/run-postgres-migrations.ts",
-    "switch:postgres": "tsx scripts/switch-to-postgres.ts",
-    "staging:generate": "DATABASE_URL=$(grep '^DATABASE_URL=' .env.staging | cut -d'\"' -f2) prisma generate --schema=prisma/schema.postgres.prisma",
-    "staging:dev": "cp .env.staging .env && prisma generate --schema=prisma/schema.postgres.prisma && next dev -p 3000",
     "staging:seed": "DATABASE_URL=$(grep '^DATABASE_URL=' .env.staging | cut -d'\"' -f2) tsx scripts/seed.ts"
   },
   "dependencies": {
