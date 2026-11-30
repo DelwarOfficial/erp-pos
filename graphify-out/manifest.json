@@ -486,9 +486,9 @@
     "semantic_hash": ""
   },
   "src/app/(erp)/dashboard/accounting/page.tsx": {
-    "mtime": 1791030165.793358,
-    "seen": 1791098939.9054341,
-    "ast_hash": "00911496c53936780cea42fab19a7846",
+    "mtime": 1796037984.9876854,
+    "seen": 1796038105.812927,
+    "ast_hash": "4d3a0f0467e3e497f765755dfbd52c37",
     "semantic_hash": ""
   },
   "src/app/(erp)/dashboard/accounting/trial-balance/page.tsx": {
@@ -678,8 +678,8 @@
     "semantic_hash": ""
   },
   "src/app/(erp)/dashboard/parties/page.tsx": {
-    "mtime": 1796033744.27334,
-    "seen": 1796033957.5876284,
+    "mtime": 1796035516.5421546,
+    "seen": 1796038105.814641,
     "ast_hash": "7a93374399a1a9a95f45a59c641a950c",
     "semantic_hash": ""
   },
@@ -702,8 +702,8 @@
     "semantic_hash": ""
   },
   "src/app/(erp)/dashboard/products/[id]/page.tsx": {
-    "mtime": 1796033725.4291024,
-    "seen": 1796033957.5880435,
+    "mtime": 1796035516.5431538,
+    "seen": 1796038105.8148043,
     "ast_hash": "714c8af8940bf51f6b7acd48e34c03fc",
     "semantic_hash": ""
   },
@@ -4512,15 +4512,15 @@
     "semantic_hash": ""
   },
   "public/locales/bn-BD/ui.json": {
-    "mtime": 1796033704.774929,
-    "seen": 1796033957.5731077,
-    "ast_hash": "d2781247393044a2479313f11d15d036",
+    "mtime": 1796038076.97354,
+    "seen": 1796038105.8095293,
+    "ast_hash": "c36fd70450f89253bd6223484cbb558d",
     "semantic_hash": ""
   },
   "public/locales/en-BD/ui.json": {
-    "mtime": 1796033704.774929,
-    "seen": 1796033957.5732477,
-    "ast_hash": "630898f102aaaa0417cd88e9cd1cf3f0",
+    "mtime": 1796038076.9110653,
+    "seen": 1796038105.80958,
+    "ast_hash": "42fedf843f98f6588d93746835c38b2a",
     "semantic_hash": ""
   },
   "src/components/i18n/I18nProvider.tsx": {
@@ -5454,9 +5454,21 @@
     "semantic_hash": ""
   },
   "docs/user-guide/bn/north-bengal-arif-setup.md": {
-    "mtime": 1796033933.614789,
-    "seen": 1796033957.694893,
-    "ast_hash": "b0c211ef6b90d00240b28b2c92a35997",
+    "mtime": 1796035516.5015757,
+    "seen": 1796038105.8541014,
+    "ast_hash": "2858f566b198e2632b1316df9ad6f783",
+    "semantic_hash": ""
+  },
+  "src/app/(erp)/dashboard/accounting/PolicyCard.tsx": {
+    "mtime": 1796037984.8628955,
+    "seen": 1796038105.812822,
+    "ast_hash": "7db9136a3ba15e8d41346ae9caafeaf5",
+    "semantic_hash": ""
+  },
+  "src/app/(erp)/dashboard/accounting/policies/page.tsx": {
+    "mtime": 1796038039.3638713,
+    "seen": 1796038105.812928,
+    "ast_hash": "0fe9df5a67da9c9391ddd1e0fb4e0045",
     "semantic_hash": ""
   }
 }
