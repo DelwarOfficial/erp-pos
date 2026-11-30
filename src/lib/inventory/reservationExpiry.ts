@@ -10,10 +10,13 @@
 import { Prisma } from '@prisma/client';
 import { systemDb as db } from '@/lib/db';
 import { withTenant, buildTenantContext } from '@/lib/db/transaction';
+import { randomUUID } from 'node:crypto';
+import { validateSerialTransition } from '@/domain/inventory/stockMovement';
 
 const RESERVATION_TTL_MINUTES = parseInt(process.env.RESERVATION_TTL_MINUTES ?? '30', 10);
+const SYSTEM_USER = 'system:reservation-expiry';
 
-/** Releases one active reservation: marks it expired and gives back its reserved quantity. */
+/** Releases one active reservation: marks it expired, gives back its reserved quantity and returns its serials to stock. */
 export async function releaseExpiredReservation(tx: Prisma.TransactionClient, reservationId: string): Promise<boolean> {
   const r = await tx.stockReservation.findUnique({ where: { id: reservationId } });
   if (!r || r.status !== 'active') return false;
@@ -35,6 +38,23 @@ export async function releaseExpiredReservation(tx: Prisma.TransactionClient, re
       data: { qtyReserved: left.lt(0) ? 0 : left, version: { increment: 1 } },
     });
   }
+  // Serials this reservation held go back to stock in the same warehouse,
+  // or they would stay 'reserved' with nothing holding them and could never
+  // be sold or moved.
+  const serials = await tx.productSerial.findMany({ where: { companyId: r.companyId, currentReservationId: r.id, status: 'reserved' } });
+  if (serials.length) {
+    const event = await tx.businessEvent.create({ data: { companyId: r.companyId, eventType: 'reservation.expired',
+      sourceType: 'stock_reservation', sourceId: r.id, correlationId: randomUUID(), occurredAt: now } });
+    let lineNo = 1;
+    for (const serial of serials) {
+      validateSerialTransition(serial.status, 'in_stock');
+      await tx.productSerial.update({ where: { id: serial.id }, data: { status: 'in_stock', currentReservationId: null, version: { increment: 1 }, updatedAt: now } });
+      await tx.serialEvent.create({ data: { companyId: r.companyId, serialId: serial.id, eventId: event.id, eventLineNo: lineNo++,
+        eventType: 'reservation.expired', fromStatus: 'reserved', toStatus: 'in_stock',
+        fromWarehouseId: serial.currentWarehouseId, toWarehouseId: serial.currentWarehouseId,
+        referenceType: 'stock_reservation', referenceId: r.id, createdBy: SYSTEM_USER } });
+    }
+  }
   return true;
 }
 
@@ -53,7 +73,7 @@ export async function expireStaleReservations(): Promise<{ expired: number }> {
   let expired = 0;
   for (const r of stale) {
     const released = await withTenant(
-      buildTenantContext({ companyId: r.companyId, userId: 'system:reservation-expiry', branchIds: [], isGlobal: true }),
+      buildTenantContext({ companyId: r.companyId, userId: SYSTEM_USER, branchIds: [], isGlobal: true }),
       tx => releaseExpiredReservation(tx, r.id),
     );
     if (released) expired++;

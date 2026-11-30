@@ -58,4 +58,23 @@ describe('reservation expiry', () => {
     expect(await withTenant(ctx(), tx => releaseExpiredReservation(tx, reservationId))).toBe(false);
     expect((await db.warehouseStock.findUniqueOrThrow({ where: { id: stockId } })).qtyReserved.toFixed(2)).toBe('2.00');
   });
+
+  it('returns the serials it held to stock in the same warehouse', async () => {
+    const { productId, reservationId } = await reservedStock();
+    await db.product.update({ where: { id: productId }, data: { isSerialized: true } });
+    const numbers = [0, 1, 2].map(() => `SN-${randomUUID().slice(0, 8)}`);
+    for (const serialNumber of numbers) {
+      await db.productSerial.create({ data: { companyId: COMPANY_ID, productId, serialNumber, status: 'reserved',
+        currentWarehouseId: warehouseId, currentReservationId: reservationId } });
+    }
+    await expireStaleReservations();
+
+    const serials = await db.productSerial.findMany({ where: { companyId: COMPANY_ID, serialNumber: { in: numbers } } });
+    expect(serials.map(s => [s.status, s.currentReservationId, s.currentWarehouseId])).toEqual(numbers.map(() => ['in_stock', null, warehouseId]));
+    const events = await db.serialEvent.findMany({ where: { companyId: COMPANY_ID, referenceType: 'stock_reservation', referenceId: reservationId } });
+    expect(events).toHaveLength(3);
+    expect(events.every(e => e.fromStatus === 'reserved' && e.toStatus === 'in_stock')).toBe(true);
+  });
+
+
 });
