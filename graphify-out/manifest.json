@@ -36,9 +36,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1795682082.3974454,
-    "seen": 1795933897.2317996,
-    "ast_hash": "0ab579d232c5a611b2b9e57ef22e9797",
+    "mtime": 1796050613.7134147,
+    "seen": 1796050777.307675,
+    "ast_hash": "f82e9460af3d754299a6795c6dfb5717",
     "semantic_hash": ""
   },
   "playwright.access.config.ts": {
@@ -287,12 +287,6 @@
     "ast_hash": "148d09f4336bd17217e9da85023ec2db",
     "semantic_hash": ""
   },
-  "scripts/run-postgres-migrations.ts": {
-    "mtime": 1791030165.793358,
-    "seen": 1791098939.9053972,
-    "ast_hash": "f8198aba70bcd08004e25925e1c283c3",
-    "semantic_hash": ""
-  },
   "scripts/security/rls-penetration-test.sh": {
     "mtime": 1791030165.793358,
     "seen": 1791098939.9053993,
@@ -327,24 +321,6 @@
     "mtime": 1791030165.793358,
     "seen": 1791098939.9054039,
     "ast_hash": "9e5665b5290b676a3748186118b58a68",
-    "semantic_hash": ""
-  },
-  "scripts/switch-to-postgres.ts": {
-    "mtime": 1791030165.793358,
-    "seen": 1791098939.905406,
-    "ast_hash": "5bc3161b56a7d1cac07dcfaf04f34e0e",
-    "semantic_hash": ""
-  },
-  "scripts/validate-migrations-dry-run.ts": {
-    "mtime": 1791030165.793358,
-    "seen": 1791098939.9054077,
-    "ast_hash": "ab7f762aa13328f2e02f75d05f5ee3ac",
-    "semantic_hash": ""
-  },
-  "scripts/validate-postgres-migrations.sh": {
-    "mtime": 1791030165.793358,
-    "seen": 1791098939.9054089,
-    "ast_hash": "079574acfdb9bd6fa328a7997d1e78e4",
     "semantic_hash": ""
   },
   "scripts/verify-access-migrations.mjs": {
