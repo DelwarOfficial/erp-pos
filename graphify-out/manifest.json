@@ -678,9 +678,9 @@
     "semantic_hash": ""
   },
   "src/app/(erp)/dashboard/parties/page.tsx": {
-    "mtime": 1791030165.793358,
-    "seen": 1791098939.9054637,
-    "ast_hash": "6a5d6c84c50251985ddaec7b69eaa3f8",
+    "mtime": 1796033744.27334,
+    "seen": 1796033957.5876284,
+    "ast_hash": "7a93374399a1a9a95f45a59c641a950c",
     "semantic_hash": ""
   },
   "src/app/(erp)/dashboard/payments/[id]/page.tsx": {
@@ -702,9 +702,9 @@
     "semantic_hash": ""
   },
   "src/app/(erp)/dashboard/products/[id]/page.tsx": {
-    "mtime": 1795712589.3873243,
-    "seen": 1795933897.248739,
-    "ast_hash": "547a0854eb67657863279d8c9390c850",
+    "mtime": 1796033725.4291024,
+    "seen": 1796033957.5880435,
+    "ast_hash": "714c8af8940bf51f6b7acd48e34c03fc",
     "semantic_hash": ""
   },
   "src/app/(erp)/dashboard/products/new/page.tsx": {
@@ -2478,8 +2478,8 @@
     "semantic_hash": ""
   },
   "src/domain/commands/m3/CashierShift.ts": {
-    "mtime": 1796031150.9372423,
-    "seen": 1796031302.8181224,
+    "mtime": 1796031576.9541762,
+    "seen": 1796033957.634815,
     "ast_hash": "3b6feaa17e5acbced02b8f4214c9bd83",
     "semantic_hash": ""
   },
@@ -2490,8 +2490,8 @@
     "semantic_hash": ""
   },
   "src/domain/commands/m3/PostSale.ts": {
-    "mtime": 1796031172.6124134,
-    "seen": 1796031302.8181732,
+    "mtime": 1796031576.955179,
+    "seen": 1796033957.63495,
     "ast_hash": "85753f6ba40189fd87a690c7fb652b72",
     "semantic_hash": ""
   },
@@ -2634,8 +2634,8 @@
     "semantic_hash": ""
   },
   "src/domain/offline/applyOfflineCommand.ts": {
-    "mtime": 1796031150.9105637,
-    "seen": 1796031302.8194387,
+    "mtime": 1796031576.955179,
+    "seen": 1796033957.6384504,
     "ast_hash": "a31bacc206bf2d67a4692269624ed4aa",
     "semantic_hash": ""
   },
@@ -4512,15 +4512,15 @@
     "semantic_hash": ""
   },
   "public/locales/bn-BD/ui.json": {
-    "mtime": 1795965104.1650662,
-    "seen": 1795965316.8591805,
-    "ast_hash": "5a78a003b5eb8ae43eebb402cfdfc479",
+    "mtime": 1796033704.774929,
+    "seen": 1796033957.5731077,
+    "ast_hash": "d2781247393044a2479313f11d15d036",
     "semantic_hash": ""
   },
   "public/locales/en-BD/ui.json": {
-    "mtime": 1795965104.1710455,
-    "seen": 1795965316.8593202,
-    "ast_hash": "8008df1f7df746d3fd144ff677e7c6f7",
+    "mtime": 1796033704.774929,
+    "seen": 1796033957.5732477,
+    "ast_hash": "630898f102aaaa0417cd88e9cd1cf3f0",
     "semantic_hash": ""
   },
   "src/components/i18n/I18nProvider.tsx": {
@@ -5448,9 +5448,15 @@
     "semantic_hash": ""
   },
   "tests/integration/offlineLateShiftSync.test.ts": {
-    "mtime": 1796030992.1930785,
-    "seen": 1796031117.7307348,
-    "ast_hash": "9793961f2b41e4de0aba0dab35bb81b7",
+    "mtime": 1796031576.9561772,
+    "seen": 1796033957.664815,
+    "ast_hash": "9eb927b18533a46f6600f410cbc8c062",
+    "semantic_hash": ""
+  },
+  "docs/user-guide/bn/north-bengal-arif-setup.md": {
+    "mtime": 1796033933.614789,
+    "seen": 1796033957.694893,
+    "ast_hash": "b0c211ef6b90d00240b28b2c92a35997",
     "semantic_hash": ""
   }
 }

@@ -9,7 +9,8 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { Plus, Users, Truck } from 'lucide-react';
+import { Plus, Users, Truck, Pencil, Loader2 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { LoadingState, ErrorState, EmptyState } from '@/components/shared/StateList';
 import { apiFetch } from '@/lib/api/client';
@@ -78,15 +79,8 @@ export default function PartiesPage() {
             ) : (
               <div className="space-y-1 max-h-96 overflow-y-auto pr-1">
                 {customers.map(c => (
-                  <div key={c.id} className="flex items-center justify-between p-2 border rounded text-sm gap-2">
-                    <div className="min-w-0">
-                      <div className="font-medium truncate">{c.name}</div>
-                      <div className="text-xs text-muted-foreground truncate">{c.phone ?? c.email ?? '—'}</div>
-                    </div>
-                    <div className="text-right flex-shrink-0">
-                      <Badge variant="outline" className="text-xs">৳ {parseFloat(c.credit_limit).toFixed(0)}</Badge>
-                    </div>
-                  </div>
+                  <CustomerRow key={c.id} customer={c}
+                    onSaved={limit => setCustomers(list => list.map(x => x.id === c.id ? { ...x, credit_limit: limit } : x))} />
                 ))}
               </div>
             )}
@@ -130,6 +124,84 @@ export default function PartiesPage() {
           </CardContent>
         </Card>
       </div>
+    </div>
+  );
+}
+
+const MONEY = /^\d+(\.\d{1,2})?$/;
+
+/** One customer, with an inline editor for the credit limit (PUT /api/v1/customers/:id). */
+function CustomerRow({ customer, onSaved }: { customer: Customer; onSaved: (limit: string) => void }) {
+  const t = useTranslations('parties');
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const inputId = `credit-${customer.id}`;
+  const limit = Number(customer.credit_limit).toFixed(0);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = value.trim();
+    if (!MONEY.test(trimmed)) { setError(t('credit_invalid')); return; }
+    setSaving(true); setError(null);
+    try {
+      const res = await apiFetch(`/api/v1/customers/${customer.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': `credit-${customer.id}-${crypto.randomUUID()}` },
+        body: JSON.stringify({ credit_limit: Number(trimmed) }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) { setError(t('credit_failed', { reason: data?.error?.message ?? res.statusText })); return; }
+      const saved = String(data?.credit_limit ?? trimmed);
+      onSaved(saved);
+      toast.success(Number(saved) === 0
+        ? t('credit_saved_cash', { name: customer.name })
+        : t('credit_saved', { name: customer.name, amount: Number(saved).toLocaleString('en-IN') }));
+      setEditing(false);
+    } catch {
+      setError(t('credit_network'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="p-2 border rounded text-sm space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <div className="font-medium truncate">{customer.name}</div>
+          <div className="text-xs text-muted-foreground truncate">{customer.phone ?? customer.email ?? '—'}</div>
+        </div>
+        <div className="flex flex-shrink-0 items-center gap-2">
+          <Badge variant="outline" className="text-xs tabular-nums" aria-label={t('credit_badge', { amount: limit })}>৳ {limit}</Badge>
+          {!editing && (
+            <Button type="button" size="icon" variant="ghost" className="min-h-[40px] min-w-[40px]"
+              aria-label={t('credit_edit_named', { name: customer.name })} title={t('credit_edit')}
+              onClick={() => { setValue(Number(customer.credit_limit).toFixed(2)); setError(null); setEditing(true); }}>
+              <Pencil className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          )}
+        </div>
+      </div>
+      {editing && (
+        <form onSubmit={save} className="space-y-2 border-t pt-2" noValidate>
+          <Label htmlFor={inputId}>{t('credit_label')}</Label>
+          <Input id={inputId} inputMode="decimal" autoFocus value={value} onChange={e => setValue(e.target.value)}
+            aria-invalid={!!error} aria-describedby={`${inputId}-help`} className="min-h-[44px] tabular-nums" />
+          <p id={`${inputId}-help`} className="text-xs text-muted-foreground">{t('credit_help')}</p>
+          {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" size="sm" className="min-h-[40px]" disabled={saving}>
+              {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden="true" /> : null}
+              {saving ? t('credit_saving') : t('credit_save')}
+            </Button>
+            <Button type="button" size="sm" variant="ghost" className="min-h-[40px]" disabled={saving} onClick={() => setEditing(false)}>
+              {t('credit_cancel')}
+            </Button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }

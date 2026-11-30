@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { ArrowLeft, QrCode, CheckCircle2, Loader2 } from 'lucide-react';
+import { ArrowLeft, QrCode, CheckCircle2, Loader2, Pencil } from 'lucide-react';
 import { apiFetch } from '@/lib/api/client';
 import { LoadingState, ErrorState, EmptyState } from '@/components/shared/StateList';
 
@@ -182,7 +182,7 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
             <Row label={t('field.category')} value={`${product.category?.name} (${product.category?.code})`} />
             <Row label={t('field.brand')} value={product.brand?.name ?? '—'} />
             <Row label={t('field.unit')} value={`${product.unit?.name} (${product.unit?.code})`} />
-            <Row label={t('selling_price_short')} value={`৳ ${Number(product.default_price).toFixed(2)}`} />
+            <PriceRow product={product} onSaved={price => setProduct(p => p ? { ...p, default_price: price } : p)} />
             <Row label={t('purchase_price_short')} value={`৳ ${Number(product.reference_cost).toFixed(6)}`} />
             <Row label={t('quantity')} value={product.alert_quantity} />
             <Row label={t('field.warranty')} value={product.warranty_period_months ? t('warranty_months', { count: product.warranty_period_months }) : '—'} />
@@ -252,6 +252,79 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
         </Card>
       </div>
     </div>
+  );
+}
+
+const MONEY = /^\d+(\.\d{1,2})?$/;
+
+/** The selling price, with an inline editor. Saves through PUT /api/v1/products/:id. */
+function PriceRow({ product, onSaved }: { product: Product; onSaved: (price: string) => void }) {
+  const t = useTranslations('products');
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const current = `৳ ${Number(product.default_price).toFixed(2)}`;
+
+  if (!editing) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <span className="text-muted-foreground">{t('selling_price_short')}</span>
+        <span className="flex items-center gap-2">
+          <span className="font-medium tabular-nums">{current}</span>
+          <Button type="button" variant="outline" size="sm" className="min-h-[40px]"
+            aria-label={t('detail.price_edit_named', { name: product.name })}
+            onClick={() => { setValue(Number(product.default_price).toFixed(2)); setError(null); setEditing(true); }}>
+            <Pencil className="h-4 w-4 mr-1" aria-hidden="true" />{t('detail.price_edit')}
+          </Button>
+        </span>
+      </div>
+    );
+  }
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = value.trim();
+    if (!MONEY.test(trimmed)) { setError(t('detail.price_invalid')); return; }
+    setSaving(true); setError(null);
+    try {
+      const res = await apiFetch(`/api/v1/products/${product.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': `price-${product.id}-${crypto.randomUUID()}` },
+        body: JSON.stringify({ default_price: Number(trimmed) }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) { setError(t('detail.price_failed', { reason: data?.error?.message ?? res.statusText })); return; }
+      const saved = String(data?.default_price ?? trimmed);
+      onSaved(saved);
+      toast.success(t('detail.price_saved', { amount: Number(saved).toFixed(2) }));
+      setEditing(false);
+    } catch {
+      setError(t('detail.price_network'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const zero = MONEY.test(value.trim()) && Number(value) === 0;
+  return (
+    <form onSubmit={save} className="space-y-2 rounded-md border p-3" noValidate>
+      <Label htmlFor="product-price">{t('detail.price_label')}</Label>
+      <Input id="product-price" inputMode="decimal" autoFocus value={value} onChange={e => setValue(e.target.value)}
+        aria-invalid={!!error} aria-describedby="product-price-help" className="min-h-[44px] tabular-nums" />
+      <p id="product-price-help" className="text-xs text-muted-foreground">{t('detail.price_help')}</p>
+      {zero && <p className="text-xs text-amber-700 dark:text-amber-400">{t('detail.price_zero')}</p>}
+      {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" size="sm" className="min-h-[40px]" disabled={saving}>
+          {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden="true" /> : null}
+          {saving ? t('detail.price_saving') : t('detail.price_save')}
+        </Button>
+        <Button type="button" size="sm" variant="ghost" className="min-h-[40px]" disabled={saving} onClick={() => setEditing(false)}>
+          {t('detail.price_cancel')}
+        </Button>
+      </div>
+    </form>
   );
 }
 
