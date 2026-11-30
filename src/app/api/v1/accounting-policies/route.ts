@@ -9,6 +9,7 @@ import { runInTenantContext, withTenant } from '@/lib/db/transaction';
 import { withIdempotency, computeRequestHash, requireIdempotencyKey } from '@/lib/idempotency';
 import { DomainError, errorResponse } from '@/lib/errors/codes';
 import { getCorrelationId } from '@/lib/http';
+import { assertDistinctPolicyAccounts } from '@/domain/accounting/policyAccounts';
 
 const POLICY_FIELDS = [
   'inventoryAccountId', 'cogsAccountId', 'salesRevenueAccountId',
@@ -134,6 +135,9 @@ export async function PUT(req: NextRequest) {
             if (Object.keys(updateData).length === 0) {
               return { status: 200, body: { updated: false, message: 'No fields to update' }, resourceType: 'accounting_policy', resourceId: auth.companyId };
             }
+
+            // The saved policy, with this change applied, must keep its core accounts apart.
+            await assertDistinctPolicyAccounts(tx, auth.companyId, { ...existing, ...updateData });
 
             await tx.accountingPolicy.update({
               where: { companyId: auth.companyId },

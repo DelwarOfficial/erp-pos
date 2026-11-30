@@ -33,6 +33,7 @@ import { localDate, isoFromDate } from '@/domain/receivables/calendar';
 import { normalizeBdMobile } from '@/domain/receivables/phone';
 import { requireDistinctApproval, distinctApprovalAuditData, SALE_DISCOUNT_REQUEST_TYPE, type DistinctApproval } from '@/lib/approval/distinctApprover';
 import { requireOwnOpenShift } from '@/lib/shifts/requireOwnOpenShift';
+import { assertDistinctPolicyAccounts } from '@/domain/accounting/policyAccounts';
 
 export interface PostSaleInput {
   companyId: string;
@@ -650,6 +651,9 @@ export async function postSale(
   if (!policies) {
     throw new DomainError('VALIDATION_FAILED', 'Accounting policies must be configured before completing a sale', {}, 409);
   }
+  // A policy saved before distinct accounts were enforced would post a journal
+  // that nets to zero; refuse the sale instead.
+  await assertDistinctPolicyAccounts(tx, input.companyId, policies);
   if (policies) {
     const financialAccountIds = [...new Set(input.payments.map(payment => payment.financialAccountId))];
     const financialAccounts: Prisma.FinancialAccountGetPayload<object>[] = [];

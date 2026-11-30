@@ -85,8 +85,16 @@ beforeAll(async () => {
   financialAccountId = fa.id;
   await ensureOpenShift(db, { companyId, branchId, cashierId: userId, warehouseId, cashAccountId: financialAccountId });
   await db.fiscalPeriod.create({ data: { companyId, periodName: 'FY-TEST', periodStart: new Date('2020-01-01T00:00:00Z'), periodEnd: new Date('2030-12-31T23:59:59Z'), status: 'open' } });
-  await db.accountingPolicy.create({ data: { companyId, inventoryAccountId: coa.id, cogsAccountId: coa.id, salesRevenueAccountId: coa.id,
-    arAccountId: coa.id, apAccountId: coa.id, customerAdvanceAccountId: coa.id, supplierAdvanceAccountId: coa.id,
+  // The core accounts must be distinct (PostSale refuses a collapsed policy).
+  const account = (code: string, name: string, accountClass: string, accountSubtype: string, normalBalance: string) =>
+    db.chartOfAccount.create({ data: { companyId, code, name, accountClass, accountSubtype, normalBalance } });
+  const inventory = await account('1201', 'Inventory', 'asset', 'current_asset', 'D');
+  const cogs = await account('5001', 'Cost of goods sold', 'expense', 'operating_expense', 'D');
+  const revenue = await account('4001', 'Sales revenue', 'revenue', 'operating_revenue', 'C');
+  const ar = await account('1101', 'Accounts receivable', 'asset', 'current_asset', 'D');
+  const ap = await account('2001', 'Accounts payable', 'liability', 'current_liability', 'C');
+  await db.accountingPolicy.create({ data: { companyId, inventoryAccountId: inventory.id, cogsAccountId: cogs.id, salesRevenueAccountId: revenue.id,
+    arAccountId: ar.id, apAccountId: ap.id, customerAdvanceAccountId: coa.id, supplierAdvanceAccountId: coa.id,
     purchaseVarianceAccountId: coa.id, giftCardLiabilityAccountId: coa.id } });
 
   // Seed opening stock: 10 units of Test Product @ 50 BDT
