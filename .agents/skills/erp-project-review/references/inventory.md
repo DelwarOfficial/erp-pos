@@ -1,6 +1,6 @@
 # ERP repository inventory
 
-Snapshot: 2026-11-16, revision 05cbc96. File presence does not establish acceptance. Paths are relative to the repository root. Counts since 2026-10-03: +1 unit test (`tests/unit/refundCriticalIntegrity.test.ts`), +3 audit documents (2026-10-03 safeguarded-database audit + relation CSV, 2026-10-04 critical integrity audit). The refund route and two existing refund tests changed in commit 05cbc96.
+Snapshot: 2026-11-16, revision 05cbc96. Updated 2026-12-01: removed PostgreSQL-only, DR/WAL and unused S3 scripts, docker/init-roles.sql and the deleted tests/e2e/uat-scenarios.md. File presence does not establish acceptance. Paths are relative to the repository root. Counts since 2026-10-03: +1 unit test (`tests/unit/refundCriticalIntegrity.test.ts`), +3 audit documents (2026-10-03 safeguarded-database audit + relation CSV, 2026-10-04 critical integrity audit). The refund route and two existing refund tests changed in commit 05cbc96.
 
 ## Pages (59)
 
@@ -264,7 +264,7 @@ Snapshot: 2026-11-16, revision 05cbc96. File presence does not establish accepta
 - src/app/api/v1/webhooks/courier/[provider]/route.ts
 - src/app/api/v1/webhooks/payment/[provider]/route.ts
 
-## Domain (53)
+## Domain (52)
 
 - src/domain/commands/m2/CreateStockCount.ts
 - src/domain/commands/m2/PostLandedCost.ts
@@ -319,7 +319,7 @@ Snapshot: 2026-11-16, revision 05cbc96. File presence does not establish accepta
 - src/domain/tax/computeLineTax.ts
 - src/domain/tax/priceSaleItem.ts
 
-## Libraries and workers (92)
+## Libraries and workers (91)
 
 - src/adapters/index.ts
 - src/adapters/mocks/index.ts
@@ -413,7 +413,7 @@ Snapshot: 2026-11-16, revision 05cbc96. File presence does not establish accepta
 - src/workers/outboxWorker.ts
 - src/workers/sentry.ts
 
-## Tests (136)
+## Tests (135)
 
 - tests/e2e/access-control.spec.ts
 - tests/e2e/accessibility.spec.ts
@@ -430,7 +430,6 @@ Snapshot: 2026-11-16, revision 05cbc96. File presence does not establish accepta
 - tests/e2e/uat-scenario-5-manager.spec.ts
 - tests/e2e/uat-scenario-6-offline.spec.ts
 - tests/e2e/uat-scenario-7-delivery.spec.ts
-- tests/e2e/uat-scenarios.md
 - tests/e2e/ui-health.spec.ts
 - tests/e2e/ui-workflows.spec.ts
 - tests/helpers/immutableTeardown.ts
@@ -552,28 +551,20 @@ Snapshot: 2026-11-16, revision 05cbc96. File presence does not establish accepta
 - tests/unit/tenantScopeAudit.test.ts
 - tests/unit/workerHeartbeat.test.ts
 
-## Operations (56)
+## Operations (36)
 
 - docker/docker-compose.yml
 - docker/Dockerfile.web
 - docker/Dockerfile.worker
-- docker/init-roles.sql
 - scripts/audit-production-db.mjs
-- scripts/backup/download-from-s3.ts
-- scripts/backup/first-restore-test.sh
 - scripts/backup/nightly-backup.sh
-- scripts/backup/post-restore-reconciliation.sh
 - scripts/backup/restore-from-backup.sh
-- scripts/backup/upload-to-s3.ts
-- scripts/backup/upload-wal.ts
-- scripts/backup/wal-archive.sh
 - scripts/benchmarks/index-plans.mjs
 - scripts/build-mariadb-schema.mjs
 - scripts/cloudlinux-process-audit.sh
 - scripts/cpanel-deploy.sh
 - scripts/cpanel-verify.sh
 - scripts/cron-evaluate-risk-alerts.sh
-- scripts/dr-exercise.sh
 - scripts/e2e-smoke.ts
 - scripts/e2e-staging-suite.ts
 - scripts/generate-mariadb-tenant-fks.mjs
@@ -588,17 +579,12 @@ Snapshot: 2026-11-16, revision 05cbc96. File presence does not establish accepta
 - scripts/run-e2e-batch.sh
 - scripts/run-e2e-individual.sh
 - scripts/run-full-e2e.sh
-- scripts/run-postgres-migrations.ts
 - scripts/security/rls-penetration-test.sh
 - scripts/seed.ts
 - scripts/seed-coa.ts
 - scripts/seed-m1.ts
 - scripts/seed-risk-demo-data.ts
-- scripts/seed-staging.sql
 - scripts/smoke-test-providers.ts
-- scripts/switch-to-postgres.ts
-- scripts/validate-migrations-dry-run.ts
-- scripts/validate-postgres-migrations.sh
 - scripts/verify-access-migrations.mjs
 - scripts/verify-access-tests.mjs
 - scripts/verify-ui-health.mjs
