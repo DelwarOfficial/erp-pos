@@ -36,8 +36,8 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1796050613.7134147,
-    "seen": 1796050777.307675,
+    "mtime": 1796105826.8024375,
+    "seen": 1796109059.0127883,
     "ast_hash": "f82e9460af3d754299a6795c6dfb5717",
     "semantic_hash": ""
   },
@@ -125,22 +125,10 @@
     "ast_hash": "b93b23bce1f2a8efde0b3271dec582f9",
     "semantic_hash": ""
   },
-  "scripts/backup/first-restore-test.sh": {
-    "mtime": 1791030165.7809024,
-    "seen": 1791098939.905367,
-    "ast_hash": "2f31c4d2284649168d62e748c5030bac",
-    "semantic_hash": ""
-  },
   "scripts/backup/nightly-backup.sh": {
     "mtime": 1791030165.7809024,
     "seen": 1791098939.9053683,
     "ast_hash": "0d594bf479a00d81fe0d1296eab28646",
-    "semantic_hash": ""
-  },
-  "scripts/backup/post-restore-reconciliation.sh": {
-    "mtime": 1791030165.7809024,
-    "seen": 1791098939.905369,
-    "ast_hash": "330da85971e389803d91ac8e65f4f02e",
     "semantic_hash": ""
   },
   "scripts/backup/restore-from-backup.sh": {
@@ -153,18 +141,6 @@
     "mtime": 1791030165.7809024,
     "seen": 1791098939.9053714,
     "ast_hash": "3000712d351d99ca6b0e8990e3c33a64",
-    "semantic_hash": ""
-  },
-  "scripts/backup/upload-wal.ts": {
-    "mtime": 1791030165.7809024,
-    "seen": 1791098939.9053724,
-    "ast_hash": "7a0e5c2cf4b17f694f113f97f0bd3f91",
-    "semantic_hash": ""
-  },
-  "scripts/backup/wal-archive.sh": {
-    "mtime": 1791030165.7809024,
-    "seen": 1791098939.9053733,
-    "ast_hash": "b2128df599cf22b40f17257fd2ebaf7e",
     "semantic_hash": ""
   },
   "scripts/benchmarks/index-plans.mjs": {
@@ -201,12 +177,6 @@
     "mtime": 1795097727.8356328,
     "seen": 1795100948.848282,
     "ast_hash": "b47af6e6a54be4c3d1f014059361097f",
-    "semantic_hash": ""
-  },
-  "scripts/dr-exercise.sh": {
-    "mtime": 1791030165.7915628,
-    "seen": 1791098939.905382,
-    "ast_hash": "05764b8c5e9973e6454e2dabf7d947b2",
     "semantic_hash": ""
   },
   "scripts/e2e-smoke.ts": {
