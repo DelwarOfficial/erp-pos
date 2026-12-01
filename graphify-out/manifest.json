@@ -119,12 +119,6 @@
     "ast_hash": "5e0a91ec626121a3ed22c40be7d11979",
     "semantic_hash": ""
   },
-  "scripts/backup/download-from-s3.ts": {
-    "mtime": 1791030165.7809024,
-    "seen": 1791098939.9053652,
-    "ast_hash": "b93b23bce1f2a8efde0b3271dec582f9",
-    "semantic_hash": ""
-  },
   "scripts/backup/nightly-backup.sh": {
     "mtime": 1791030165.7809024,
     "seen": 1791098939.9053683,
@@ -135,12 +129,6 @@
     "mtime": 1791030165.7809024,
     "seen": 1791098939.9053707,
     "ast_hash": "5caed3cd6470c874f5fe94f858059021",
-    "semantic_hash": ""
-  },
-  "scripts/backup/upload-to-s3.ts": {
-    "mtime": 1791030165.7809024,
-    "seen": 1791098939.9053714,
-    "ast_hash": "3000712d351d99ca6b0e8990e3c33a64",
     "semantic_hash": ""
   },
   "scripts/benchmarks/index-plans.mjs": {
