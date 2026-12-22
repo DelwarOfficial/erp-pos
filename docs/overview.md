@@ -116,7 +116,7 @@ npm run build
 npm run start
 ```
 
-`build` compiles Next.js, removes public source maps and copies static/public assets into standalone output. The current command also references `scripts/build/standalone-instrumentation.mjs`, which is absent from this checkout; the packaged build cannot complete until that dependency is restored or the build command is corrected. Workers run separately. Follow the [production migration runbook](runbooks/production-migration.md) for release migration and target verification.
+`build` compiles Next.js, removes public source maps and copies static/public assets into standalone output. It then runs `scripts/standalone-instrumentation.mjs`, which adds `instrumentation.js` and its traced files to the standalone output. The full command completes (verified 22 Dec 2026) and `node .next/standalone/server.js` serves the app. In production the server refuses to start until the security settings checked by `src/lib/config/productionGuards.ts` are set; see the [Bengali hosting guide](hosting-bn.md). Workers run separately. Follow the [production migration runbook](runbooks/production-migration.md) for release migration and target verification.
 
 For a local Windows compilation check and server using regular `.next` output:
 

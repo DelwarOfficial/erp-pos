@@ -6,6 +6,7 @@ Maintain all project documentation in this `docs/` directory. Use the existing s
 
 - [Project overview, setup, architecture and verification](overview.md)
 - [ERP/POS Blueprint v4.2](master-plan/ERP_Pos_Blueprint_v4.2.md)
+- [Hosting guide (বাংলা): build, environment, start](hosting-bn.md)
 - [Bengali user guide](user-guide/bn/README.md)
 - [Bengali quick-guide PDF](user-guide/bn/ERP-POS-Bangla-Quick-Guide.pdf)
 - [UAT scenarios](testing/uat-scenarios.md)
