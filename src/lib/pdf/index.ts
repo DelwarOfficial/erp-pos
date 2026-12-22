@@ -237,6 +237,8 @@ export interface InvoiceTemplateData {
   grandTotal: number;
   amountPaid?: number;
   notes?: string;
+  /** Unpaid balance schedule (one-time due date or instalments), oldest first. */
+  paymentSchedule?: Array<{ installmentNo: number; dueDate: Date; amount: number; paid: number }>;
 }
 
 const INVOICE_LOCALE = 'en-BD' as const;
@@ -263,6 +265,19 @@ const STATUS_STYLE: Record<string, { label: string; bg: string; fg: string }> = 
  * kept on paper with print-color-adjust.
  */
 export function renderInvoiceHtml(data: InvoiceTemplateData): string {
+  const schedule = data.paymentSchedule ?? [];
+  const nextPayment = schedule.find(row => row.amount - row.paid > 0.004);
+  const scheduleRows = schedule.map(row => {
+    const remaining = Math.max(0, row.amount - row.paid);
+    const isNext = row === nextPayment;
+    return `<tr style="border-top:1px solid #fed7aa;${isNext ? 'background:#fff7ed;font-weight:700;' : ''}">
+      <td style="padding:6px 10px;">${row.installmentNo}</td>
+      <td style="padding:6px 10px;">${day(row.dueDate)}${isNext ? ' ← next' : ''}</td>
+      <td style="padding:6px 10px;text-align:right;">${money(row.amount)}</td>
+      <td style="padding:6px 10px;text-align:right;">${money(row.paid)}</td>
+      <td style="padding:6px 10px;text-align:right;">${remaining > 0 ? money(remaining) : 'Paid'}</td>
+    </tr>`;
+  }).join('');
   const accent = '#0f4c81';
   const accentSoft = '#e8f0f9';
   const warm = '#f59e0b';
@@ -340,6 +355,7 @@ export function renderInvoiceHtml(data: InvoiceTemplateData): string {
         <div style="font-size:10px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:${accent};">Invoice details</div>
         <table style="width:100%;margin-top:4px;border-collapse:collapse;font-size:12px;">
           <tr><td style="color:#64748b;padding:2px 0;">Date</td><td style="text-align:right;font-weight:600;">${day(data.invoiceDate)}</td></tr>
+          ${nextPayment ? `<tr><td style="color:#b45309;padding:2px 0;font-weight:700;">Next payment</td><td style="text-align:right;font-weight:800;color:#b45309;">${day(nextPayment.dueDate)}</td></tr>` : ''}
           ${data.dueDate ? `<tr><td style="color:#64748b;padding:2px 0;">Due</td><td style="text-align:right;font-weight:600;">${day(data.dueDate)}</td></tr>` : ''}
           ${data.servedBy ? `<tr><td style="color:#64748b;padding:2px 0;">Served by</td><td style="text-align:right;font-weight:600;">${escapeHtml(data.servedBy)}</td></tr>` : ''}
           <tr><td style="color:#64748b;padding:2px 0;">Items</td><td style="text-align:right;font-weight:600;">${data.items.length}</td></tr>
@@ -380,6 +396,23 @@ export function renderInvoiceHtml(data: InvoiceTemplateData): string {
         ${due !== undefined ? totalRow('Balance due', money(due), `font-weight:700;color:${due > 0 ? '#b45309' : '#166534'};`) : ''}
       </div>
     </div>
+
+    ${scheduleRows ? `
+    <div style="margin:20px 28px 0;border:1px solid #fdba74;border-radius:8px;overflow:hidden;page-break-inside:avoid;break-inside:avoid;">
+      <div style="background:#ffedd5;padding:9px 12px;display:flex;justify-content:space-between;align-items:center;">
+        <strong style="color:#9a3412;font-size:13px;">Payment schedule / পরবর্তী পেমেন্ট</strong>
+        ${nextPayment ? `<span style="font-size:12px;font-weight:800;color:#9a3412;">Next Payment Date: ${day(nextPayment.dueDate)} — ${money(nextPayment.amount - nextPayment.paid)}</span>` : ''}
+      </div>
+      <table style="width:100%;border-collapse:collapse;font-size:11.5px;">
+        <thead>
+          <tr style="background:#fff7ed;color:#7c2d12;text-align:left;">
+            <th style="padding:6px 10px;">#</th><th style="padding:6px 10px;">Due date</th>
+            <th style="padding:6px 10px;text-align:right;">Amount</th><th style="padding:6px 10px;text-align:right;">Paid</th><th style="padding:6px 10px;text-align:right;">Remaining</th>
+          </tr>
+        </thead>
+        <tbody>${scheduleRows}</tbody>
+      </table>
+    </div>` : ''}
 
     ${warrantyRows ? `
     <div style="margin:20px 28px 0;border:1px solid #fcd34d;border-radius:8px;overflow:hidden;page-break-inside:avoid;break-inside:avoid;">

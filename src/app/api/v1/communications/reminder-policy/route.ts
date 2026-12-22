@@ -12,7 +12,7 @@ import { getCorrelationId } from '@/lib/http';
 import { withIdempotency, computeRequestHash, requireIdempotencyKey } from '@/lib/idempotency';
 import { parseStageOffsets } from '@/domain/receivables/reminderPolicy';
 
-const DEFAULTS = { enabled: false, stage_offsets: [-3, -1, 0, 1, 3, 7], send_window_start_minute: 540, send_window_end_minute: 1200,
+const DEFAULTS = { enabled: true, stage_offsets: [-1], send_window_start_minute: 540, send_window_end_minute: 1200,
   min_outstanding: '1.00', max_per_customer_per_day: 1, daily_company_limit: 500, locale: 'bn' };
 
 const PolicySchema = z.object({

@@ -26,9 +26,11 @@ const LANGUAGE: Record<ReminderLocale, { locale: string; name: string; nativeNam
 
 const SAMPLE: Record<ReminderLocale, ReminderValues> = {
   bn: { customer_name: 'রহিম উদ্দিন', company_name: 'আপনার দোকান', invoice_no: 'INV-MAIN-000123', installment_no: '2',
-    due_amount: '5,000.00', outstanding_amount: '5,000.00', due_date: formatDueDate('2026-10-15', 'bn'), days_overdue: '3' },
+    due_amount: '5,000.00', outstanding_amount: '5,000.00', due_date: formatDueDate('2026-10-15', 'bn'), days_overdue: '3',
+    total_due: '16,000.00', due_when: 'আগামীকাল' },
   en: { customer_name: 'Rahim Uddin', company_name: 'Your Shop', invoice_no: 'INV-MAIN-000123', installment_no: '2',
-    due_amount: '5,000.00', outstanding_amount: '5,000.00', due_date: formatDueDate('2026-10-15', 'en'), days_overdue: '3' },
+    due_amount: '5,000.00', outstanding_amount: '5,000.00', due_date: formatDueDate('2026-10-15', 'en'), days_overdue: '3',
+    total_due: '16,000.00', due_when: 'tomorrow' },
 };
 
 export function parseTemplateCode(code: string): { kind: ReminderKind; locale: ReminderLocale } {

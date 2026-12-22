@@ -15,17 +15,19 @@ export type ReminderLocale = 'bn' | 'en';
 export const REMINDER_PLACEHOLDERS = [
   'customer_name', 'company_name', 'invoice_no', 'installment_no',
   'due_amount', 'outstanding_amount', 'due_date', 'days_overdue',
+  // total_due: everything still owed on the invoice; due_when: "আগামীকাল"/"tomorrow", "আজ"/"today" or the date.
+  'total_due', 'due_when',
 ] as const;
 export type ReminderValues = Record<(typeof REMINDER_PLACEHOLDERS)[number], string>;
 
 export const DEFAULT_REMINDER_TEMPLATES: Record<ReminderLocale, Record<ReminderKind, string>> = {
   bn: {
-    upcoming: 'প্রিয় {{customer_name}}, {{company_name}}: ইনভয়েস {{invoice_no}}-এর কিস্তি {{installment_no}}, ৳{{due_amount}} পরিশোধের তারিখ {{due_date}}। ধন্যবাদ।',
+    upcoming: 'প্রিয় {{customer_name}}, আপনার মোট বকেয়া {{total_due}} টাকা। আপনার পরবর্তী পেমেন্টের তারিখ {{due_when}} ({{due_date}}), পরিশোধযোগ্য {{due_amount}} টাকা। ইনভয়েস {{invoice_no}}। ধন্যবাদ, {{company_name}}',
     due_today: 'প্রিয় {{customer_name}}, {{company_name}}: ইনভয়েস {{invoice_no}}-এর কিস্তি {{installment_no}}, ৳{{due_amount}} আজ {{due_date}} পরিশোধযোগ্য। ধন্যবাদ।',
     overdue: 'প্রিয় {{customer_name}}, {{company_name}}: ইনভয়েস {{invoice_no}}-এর কিস্তি {{installment_no}}, ৳{{due_amount}} {{due_date}} তারিখে পরিশোধযোগ্য ছিল ({{days_overdue}} দিন বকেয়া)। অনুগ্রহ করে পরিশোধ করুন।',
   },
   en: {
-    upcoming: 'Dear {{customer_name}}, {{company_name}}: instalment {{installment_no}} of invoice {{invoice_no}}, Tk {{due_amount}}, is due on {{due_date}}. Thank you.',
+    upcoming: 'Dear {{customer_name}}, your total due is Tk {{total_due}}. Your next payment date is {{due_when}} ({{due_date}}), amount Tk {{due_amount}}. Invoice {{invoice_no}}. Thank you, {{company_name}}',
     due_today: 'Dear {{customer_name}}, {{company_name}}: instalment {{installment_no}} of invoice {{invoice_no}}, Tk {{due_amount}}, is due today ({{due_date}}). Thank you.',
     overdue: 'Dear {{customer_name}}, {{company_name}}: instalment {{installment_no}} of invoice {{invoice_no}}, Tk {{due_amount}}, was due on {{due_date}} ({{days_overdue}} days overdue). Please pay.',
   },
@@ -72,4 +74,11 @@ export function formatTaka(amount: string): string {
 export function formatDueDate(isoDate: string, locale: ReminderLocale): string {
   const date = new Date(`${isoDate}T00:00:00Z`);
   return new Intl.DateTimeFormat(locale === 'bn' ? 'bn-BD' : 'en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }).format(date);
+}
+
+/** "আগামীকাল"/"tomorrow" one day before, "আজ"/"today" on the day, otherwise the formatted date. */
+export function dueWhen(daysUntil: number, formattedDate: string, locale: ReminderLocale): string {
+  if (daysUntil === 1) return locale === 'bn' ? 'আগামীকাল' : 'tomorrow';
+  if (daysUntil === 0) return locale === 'bn' ? 'আজ' : 'today';
+  return formattedDate;
 }

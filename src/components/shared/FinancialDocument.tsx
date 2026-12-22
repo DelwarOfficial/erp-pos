@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { apiFetch } from '@/lib/api/client';
+import { openPrint } from '@/lib/api/openPrint';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -36,7 +37,8 @@ export function FinancialDocument({ id, kind }: { id: string; kind: 'payments' |
   return <div className="space-y-5"><Button asChild variant="outline"><Link href={`/dashboard/${kind}`}>Back to {kind}</Link></Button>
     <h1 className="text-2xl font-bold">{kind === 'payments' ? 'Payment' : 'Expense'} details</h1>
     {loading ? <p role="status">Loading document…</p> : error ? <div role="alert"><p>{error}</p><Button variant="outline" onClick={() => void load()}>Retry</Button></div> : document ? <Card>
-      <CardHeader><CardTitle>{document.reference_no}</CardTitle><div><Badge>{(document.status ?? document.payment_status ?? '').replaceAll('_', ' ')}</Badge></div></CardHeader>
+      <CardHeader><CardTitle>{document.reference_no}</CardTitle><div className="flex flex-wrap items-center gap-2"><Badge>{(document.status ?? document.payment_status ?? '').replaceAll('_', ' ')}</Badge>
+        {kind === 'payments' && document.allocations?.some(a => a.sale) ? <Button asChild size="sm" variant="outline"><a href={`/print/payment/${id}`} onClick={e => { e.preventDefault(); void openPrint(`/print/payment/${id}`); }}>রসিদ প্রিন্ট / PDF</a></Button> : null}</div></CardHeader>
       <CardContent className="space-y-5"><dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {[
           ['Date', new Date(document.business_date ?? document.expense_date ?? '').toLocaleDateString()],

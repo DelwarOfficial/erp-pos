@@ -15,6 +15,7 @@ import { LoadingState, ErrorState, EmptyState } from '@/components/shared/StateL
 import { PageHeader } from '@/components/shared/PageHeader';
 import { useFormat } from '@/components/i18n/I18nProvider';
 import { apiFetch } from '@/lib/api/client';
+import { SalesPeriodPanel } from '@/components/reports/PeriodReports';
 import { SaleDetail } from '@/components/sales/SaleDetail';
 import { useDashboardSession } from '@/components/dashboard/session';
 import { useWorkflowMutation } from '@/hooks/useWorkflowMutation';
@@ -129,6 +130,7 @@ export default function SalesPage() {
     <div className="space-y-6">
       <PageHeader icon={<Receipt className="h-6 w-6" aria-hidden="true" />} title={t('title')} description={t('subtitle')}
         actions={canPost ? <Button asChild><Link href="/dashboard/pos"><Plus aria-hidden="true" />{t('new_sale')}</Link></Button> : undefined} />
+      <SalesPeriodPanel />
 
       {command.error && !voidTarget ? <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm">{command.error}</p> : null}
       {selectedId ? <SaleDetail key={selectedId} id={selectedId} onClose={() => setSelectedId(null)} onChanged={() => void load()} /> : null}

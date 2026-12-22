@@ -30,7 +30,7 @@ import { addDays, dateFromIso, daysBetween, isoFromDate, localDate, localMinuteO
 import { normalizeBdMobile } from './phone';
 import { policyFromRow, type ReminderPolicySettings } from './reminderPolicy';
 import {
-  DEFAULT_REMINDER_TEMPLATES, formatDueDate, formatTaka, reminderKind, renderReminder, templateCode, type ReminderLocale,
+  DEFAULT_REMINDER_TEMPLATES, dueWhen, formatDueDate, formatTaka, reminderKind, renderReminder, templateCode, type ReminderLocale,
 } from './reminderTemplates';
 import { smsSegments } from './smsSegments';
 import { latestSmsConsent } from '@/domain/communication/campaigns';
@@ -51,7 +51,8 @@ async function setup(tx: Prisma.TransactionClient, companyId: string): Promise<S
     tx.reminderPolicy.findUnique({ where: { companyId } }),
     tx.company.findFirst({ where: { id: companyId }, select: { timezone: true, displayName: true } }),
   ]);
-  return { policy: policyFromRow(row), timezone: company?.timezone ?? 'Asia/Dhaka', companyName: company?.displayName ?? '' };
+  // No saved policy: the defaults apply (on, the day before), and each sale's SMS tick decides.
+  return { policy: policyFromRow(row) ?? DEFAULT_POLICY, timezone: company?.timezone ?? 'Asia/Dhaka', companyName: company?.displayName ?? '' };
 }
 
 /**
@@ -120,7 +121,7 @@ type Target = Pick<Occurrence, 'companyId' | 'installmentId' | 'saleId' | 'custo
 
 /** Settings for a company that has not saved a policy: manual reminders still need a window and a locale. */
 export const DEFAULT_POLICY: ReminderPolicySettings = {
-  enabled: false, stageOffsets: [-3, -1, 0, 1, 3, 7], sendWindowStartMinute: 540, sendWindowEndMinute: 1200,
+  enabled: true, stageOffsets: [-1], sendWindowStartMinute: 540, sendWindowEndMinute: 1200,
   minOutstanding: new Prisma.Decimal('0.01'), maxPerCustomerPerDay: 1, dailyCompanyLimit: 500, locale: 'bn',
 };
 
@@ -158,11 +159,16 @@ async function renderFor(tx: Prisma.TransactionClient, occurrence: Target, outst
     select: { id: true, bodyTemplate: true },
   });
   const dueIso = isoFromDate(occurrence.dueDate);
+  const saleBalances = await installmentBalances(tx, occurrence.companyId, { saleIds: [occurrence.saleId] });
+  const totalDue = saleBalances.reduce((sum, row) => sum.plus(row.outstanding), new Prisma.Decimal(0));
+  const dueDateText = formatDueDate(dueIso, locale);
   const text = renderReminder(custom?.bodyTemplate ?? DEFAULT_REMINDER_TEMPLATES[locale][kind], {
     customer_name: occurrence.customer.name, company_name: companyName,
     invoice_no: occurrence.sale.referenceNo, installment_no: String(occurrence.installment.installmentNo),
     due_amount: formatTaka(outstanding.toFixed(2)), outstanding_amount: formatTaka(outstanding.toFixed(2)),
-    due_date: formatDueDate(dueIso, locale), days_overdue: String(Math.max(0, daysBetween(dueIso, today))),
+    due_date: dueDateText, days_overdue: String(Math.max(0, daysBetween(dueIso, today))),
+    total_due: formatTaka(Prisma.Decimal.max(totalDue, outstanding).toFixed(2)),
+    due_when: dueWhen(daysBetween(today, dueIso), dueDateText, locale),
   });
   return { text, templateId: custom?.id ?? null, ...smsSegments(text) };
 }

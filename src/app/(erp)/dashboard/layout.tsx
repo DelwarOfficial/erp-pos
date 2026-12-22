@@ -32,6 +32,7 @@ const NAV_ITEMS: Array<{ href: string; icon: React.ComponentType<{ className?: s
   { href: '/dashboard/cashier', icon: Clock, label: 'Cashier Shifts' },
   { href: '/dashboard/payments', icon: Banknote, label: 'Payments' },
   { href: '/dashboard/approvals', icon: ShieldCheck, label: 'Approvals', requiresPermission: 'approval.read' },
+  { href: '/dashboard/dues', icon: Wallet, label: 'Due List (বাকির তালিকা)' },
   { href: '/dashboard/collections', icon: HandCoins, label: 'Collect Payments' },
   { href: '/dashboard/collections/calendar', icon: CalendarDays, label: 'Payment Due Dates' },
   { href: '/dashboard/collections/reports', icon: FileBarChart, label: 'Payment Collection Reports' },
@@ -77,14 +78,14 @@ const NAV_PERMISSIONS: Record<string, string> = {
   '/dashboard/security': 'audit.view', '/dashboard/risk-tuning': 'audit.view', '/dashboard/audit': 'audit.view',
   '/dashboard/expenses': 'expense.read', '/dashboard/communications': 'communication.campaign.manage.company',
   '/dashboard/reports': 'report.execute',
-  '/dashboard/sales/credit': 'sale.post', '/dashboard/collections': 'collection.view.branch',
+  '/dashboard/sales/credit': 'sale.post', '/dashboard/dues': 'sale.read', '/dashboard/collections': 'collection.view.branch',
   '/dashboard/collections/calendar': 'collection.view.branch', '/dashboard/collections/reports': 'collection.view.branch',
   '/dashboard/communications/sms': 'collection.view.branch', '/dashboard/communications/campaigns': 'communication.campaign.manage.company',
 };
 
 const NAV_GROUPS = [
   { key: 'home', label: 'Home', routes: [''] },
-  { key: 'sales', label: 'Sales', routes: ['pos', 'sales', 'cashier', 'payments', 'collections', 'collections/calendar', 'collections/reports', 'gift-cards'] },
+  { key: 'sales', label: 'Sales', routes: ['pos', 'sales', 'cashier', 'payments', 'dues', 'collections', 'collections/calendar', 'collections/reports', 'gift-cards'] },
   { key: 'stock', label: 'Products & stock', routes: ['products', 'catalogue', 'inventory'] },
   { key: 'buying', label: 'Buying & contacts', routes: ['purchases', 'parties'] },
   { key: 'money', label: 'Money & accounts', routes: ['accounting', 'assets', 'bank-reconciliation', 'expenses'] },

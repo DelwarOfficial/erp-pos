@@ -83,7 +83,14 @@ function percentText(part: bigint, whole: bigint): string | null {
   const text = `${scaled / HUNDRED}.${String(scaled % HUNDRED).padStart(2, '0')}`.replace(/\.?0+$/, '');
   return `${text}%`;
 }
-const isoIn = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().slice(0, 10); };
+/** iso date + k months, clamped to the month's last day (31 Jan + 1 → 28/29 Feb). */
+function addMonthsIso(iso: string, k: number): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m - 1 + k + 1, 0)).getUTCDate();
+  const t = new Date(Date.UTC(y, m - 1 + k, Math.min(d, last)));
+  return t.toISOString().slice(0, 10);
+}
+const isoIn = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }; // local date
 
 interface WarehouseOption {
   id: string;
@@ -148,7 +155,13 @@ export default function POSPage() {
   const [intervalValue, setIntervalValue] = useState('1');
   const [customRows, setCustomRows] = useState<{ id: string; due_date: string; amount: string }[]>(() => [
     { id: crypto.randomUUID(), due_date: isoIn(30), amount: '' }, { id: crypto.randomUUID(), due_date: isoIn(60), amount: '' }]);
-  const [reminders, setReminders] = useState(true);
+  // SMS reminders go only when the cashier ticks the box.
+  const [reminders, setReminders] = useState(false);
+  const [payNow, setPayNow] = useState('');
+  // Sale date: today, or an earlier day to enter a past sale.
+  const [saleDate, setSaleDate] = useState(isoIn(0));
+  const [instMonths, setInstMonths] = useState('');
+  const [instFirst, setInstFirst] = useState(isoIn(30));
   const [schedulePreview, setSchedulePreview] = useState<{ signature: string; quote: QuoteResult | null; error: string } | null>(null);
   const [revised, setRevised] = useState<{ from: string; to: string } | null>(null);
   // A discount above the cashier's limit: the amount to approve, and the
@@ -409,6 +422,31 @@ export default function POSPage() {
     return { type: 'installments', installments: customRows.map(row => ({ due_date: row.due_date, amount: row.amount.trim() })) };
   }, [timing, scheduleMode, dueDate, installmentCount, firstDue, intervalKind, intervalValue, customRows]);
 
+
+  // "Customer pays now": empty or the full bill → paid in full; 0 → all on due;
+  // anything less → part now, and the due schedule appears.
+  const changePayNow = useCallback((text: string) => {
+    setPayNow(text);
+    const paid = text.trim() === '' ? null : toPaisa(Number(text).toFixed(2));
+    if (paid === null || !pricingReady || paid >= grandPaisa) { setTiming('full'); setPrimaryAmount(''); setCashReceived(text); return; }
+    if (paid === BigInt(0)) { setTiming('later'); setPrimaryAmount(''); setCashReceived(''); return; }
+    setTiming('part'); setPrimaryAmount(fromPaisa(paid)); setCashReceived(fromPaisa(paid));
+  }, [pricingReady, grandPaisa]);
+
+  // N monthly instalments from the first date, the due split equally (last one takes the paisa left over).
+  const buildInstalments = useCallback((monthsText: string, first: string) => {
+    const n = Math.floor(Number(monthsText));
+    if (!(n > 0 && n <= 60) || !first) return;
+    const due = remainingPaisa !== null && remainingPaisa > BigInt(0) ? remainingPaisa : BigInt(0);
+    const each = due / BigInt(n);
+    setCustomRows(Array.from({ length: n }, (_, i) => ({
+      id: crypto.randomUUID(), due_date: addMonthsIso(first, i),
+      amount: fromPaisa(i === n - 1 ? due - each * BigInt(n - 1) : each),
+    })));
+  }, [remainingPaisa]);
+
+  useEffect(() => { if (scheduleMode === 'custom' && Number(instMonths) > 0) buildInstalments(instMonths, instFirst); }, [remainingPaisa]);
+
   // The customer's spendable points, shown when paying with them. A 404/403
   // (loyalty off, no permission) just hides the balance.
   const usesPoints = tenders.some(tender => tender.method === 'reward_points');
@@ -479,7 +517,8 @@ export default function POSPage() {
     ...(confirmedPoints ? { points_confirmation_id: confirmedPoints } : {}),
     ...(timing === 'full' ? {} : { payment_arrangement: arrangement(), due_reminders_enabled: reminders }),
     ...(discountApprovalId ? { discount_approval_id: discountApprovalId } : {}),
-  }), [branchId, warehouseId, cashierShiftId, customer, cart, paymentsFor, couponCode, confirmedPoints, timing, arrangement, reminders, discountApprovalId]);
+    ...(saleDate && saleDate !== isoIn(0) ? { business_date: saleDate } : {}),
+  }), [branchId, warehouseId, cashierShiftId, customer, cart, paymentsFor, couponCode, confirmedPoints, timing, arrangement, reminders, discountApprovalId, saleDate]);
 
   // An approval covers the cart it was asked for; a changed cart asks again.
   useEffect(() => { setDiscountApprovalId(''); }, [cart]);
@@ -569,7 +608,7 @@ export default function POSPage() {
       }
       toast.success(t('saved_toast', { ref: data.referenceNo, amount: f.money(data.grandTotal) }));
       setPostedSale(data); saleRetry.current = null; setPrimaryAmount(''); setTenders([]); setCustomer(null);
-      setCart([]); setCashReceived(''); setTiming('full'); setSchedulePreview(null); setDiscountApprovalId('');
+      setCart([]); setCashReceived(''); setTiming('full'); setPayNow(''); setInstMonths(''); setReminders(false); setSaleDate(isoIn(0)); setSchedulePreview(null); setDiscountApprovalId('');
     } catch {
       // The request may have reached the server. Say so instead of inviting a blind retry.
       toast.error(t('err.network'));
@@ -661,6 +700,13 @@ export default function POSPage() {
             <Button type="button" size="sm" variant="outline" onClick={() => setOptionsAttempt(attempt => attempt + 1)}>{t('options_retry')}</Button>
           </div>
         )}
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="sale-date">বিক্রির তারিখ</Label>
+            <Input id="sale-date" type="date" className="h-10 w-44" max={isoIn(0)} value={saleDate} onChange={e => setSaleDate(e.target.value || isoIn(0))} />
+          </div>
+          {saleDate !== isoIn(0) && <p role="status" className="pb-2 text-sm font-medium text-amber-700">আগের তারিখের বিক্রি: {saleDate}</p>}
+        </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="warehouse-id">{t('warehouse')}<span aria-hidden="true" className="text-destructive"> *</span></Label>
@@ -995,8 +1041,8 @@ export default function POSPage() {
 
               {timing !== 'later' && (
               <div className="space-y-3 border-t pt-3">
-                {timing === 'full' && tenders.length === 0 ? (
-                  <p className="text-sm text-muted-foreground" role="status">{pricingReady ? t('paid_in_full_note', { amount: f.money(grandTotal) }) : t('amount_wait')}</p>
+                {tenders.length === 0 ? (
+                  <p className="text-sm text-muted-foreground" role="status">{!pricingReady ? t('amount_wait') : timing === 'full' ? t('paid_in_full_note', { amount: f.money(grandTotal) }) : `এখন জমা: ${f.money(Number(primaryAmount || 0))}`}</p>
                 ) : (
                 <div className="space-y-1.5">
                   <Label htmlFor="primary-payment-amount">{t(timing === 'part' ? 'amount_part' : 'amount_now')}{timing === 'part' ? <span aria-hidden="true" className="text-destructive"> *</span> : null}</Label>
@@ -1070,18 +1116,15 @@ export default function POSPage() {
               </div>
               )}
                 {/* When the customer pays — separate from how they pay. */}
-                <div className="space-y-1.5" role="radiogroup" aria-labelledby="timing-label">
-                  <span id="timing-label" className="text-sm font-medium leading-none text-muted-foreground">{t('timing')}</span>
-                  <div className="grid grid-cols-3 gap-2">
-                    {(['full', 'part', 'later'] as const).map(option => (
-                      <button key={option} type="button" role="radio" aria-checked={timing === option}
-                        onClick={() => setTiming(option)}
-                        className={`min-h-10 rounded-md border px-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${timing === option ? 'border-primary bg-primary text-primary-foreground' : 'bg-background hover:bg-accent'}`}>
-                        {t(`timing_${option}`)}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="text-xs text-muted-foreground text-pretty">{t(`timing_${timing}_help`)}</p>
+                <div className="space-y-1.5">
+                  <Label htmlFor="pay-now">গ্রাহক এখন দিচ্ছে (৳)</Label>
+                  <Input id="pay-now" type="number" inputMode="decimal" min="0" step="any" className="h-12 text-base tabular-nums"
+                    placeholder={pricingReady ? `পুরো টাকা: ${grandTotal}` : '0'} value={payNow} onChange={e => changePayNow(e.target.value)} />
+                  {timing === 'full'
+                    ? <p className="text-xs text-muted-foreground">ফাঁকা রাখলে বা পুরো টাকা দিলে কোনো বাকি থাকবে না।</p>
+                    : <p role="status" className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm font-semibold tabular-nums">
+                        বাকি (Due): {remainingPaisa !== null ? f.money(fromPaisa(remainingPaisa)) : '—'}
+                      </p>}
                 </div>
 
               <div className="space-y-2">
@@ -1107,84 +1150,65 @@ export default function POSPage() {
               </div>
               {timing !== 'full' && (
                 <section aria-labelledby="schedule-title" className="space-y-3 border-t pt-3">
-                  <h3 id="schedule-title" className="text-sm font-semibold">{t('schedule_title')}</h3>
-                  <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-labelledby="schedule-title">
-                    {(['due', 'equal', 'custom'] as const).map(option => (
+                  <h3 id="schedule-title" className="text-sm font-semibold">পরবর্তী পেমেন্ট শিডিউল</h3>
+                  <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-labelledby="schedule-title">
+                    {([['due', 'একবারে (One time)'], ['custom', 'কিস্তি (Instalment)']] as const).map(([option, label]) => (
                       <button key={option} type="button" role="radio" aria-checked={scheduleMode === option} onClick={() => setScheduleMode(option)}
                         className={`min-h-11 rounded-md border px-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${scheduleMode === option ? 'border-primary bg-primary text-primary-foreground' : 'bg-background hover:bg-accent'}`}>
-                        {t(`schedule_${option}`)}
+                        {label}
                       </button>
                     ))}
                   </div>
                   {scheduleMode === 'due' && (
-                    <div className="space-y-1.5">
-                      <Label htmlFor="due-date">{t('schedule_due_date')}</Label>
-                      <Input id="due-date" type="date" className="h-11" min={isoIn(0)} value={dueDate} onChange={e => setDueDate(e.target.value)} />
-                    </div>
-                  )}
-                  {scheduleMode === 'equal' && (
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="space-y-1.5"><Label htmlFor="inst-count">{t('schedule_count')}</Label>
-                        <Input id="inst-count" type="number" inputMode="numeric" min="1" max="60" className="h-11" value={installmentCount} onChange={e => setInstallmentCount(e.target.value)} /></div>
-                      <div className="space-y-1.5"><Label htmlFor="inst-first">{t('schedule_first_due')}</Label>
-                        <Input id="inst-first" type="date" className="h-11" min={isoIn(0)} value={firstDue} onChange={e => setFirstDue(e.target.value)} /></div>
-                      <div className="space-y-1.5"><Label htmlFor="inst-interval-kind">{t('schedule_interval')}</Label>
-                        <select id="inst-interval-kind" className="h-11 w-full rounded-md border bg-background px-2 text-base" value={intervalKind}
-                          onChange={e => { const kind = e.target.value as 'months' | 'days'; setIntervalKind(kind); setIntervalValue(kind === 'days' ? '30' : '1'); }}>
-                          <option value="months">{t('schedule_interval_months')}</option>
-                          <option value="days">{t('schedule_interval_days')}</option>
-                        </select></div>
-                      <div className="space-y-1.5"><Label htmlFor="inst-interval">{t(intervalKind === 'days' ? 'schedule_every_days' : 'schedule_every_months')}</Label>
-                        <Input id="inst-interval" type="number" inputMode="numeric" min="1" max={intervalKind === 'days' ? 365 : 12} className="h-11" value={intervalValue} onChange={e => setIntervalValue(e.target.value)} /></div>
-                      <p className="text-xs text-muted-foreground text-pretty sm:col-span-2">{t(intervalKind === 'days' ? 'schedule_days_help' : 'schedule_months_help')}</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="due-date">পরবর্তী পেমেন্টের তারিখ</Label>
+                        <Input id="due-date" type="date" className="h-11" min={isoIn(1)} value={dueDate} onChange={e => setDueDate(e.target.value)} />
+                      </div>
+                      <div className="space-y-1.5">
+                        <span className="text-sm font-medium">বাকি টাকা</span>
+                        <div className="h-11 flex items-center rounded-md border bg-muted px-3 tabular-nums font-semibold">{remainingPaisa !== null ? f.money(fromPaisa(remainingPaisa)) : '—'}</div>
+                      </div>
                     </div>
                   )}
                   {scheduleMode === 'custom' && (
                     <div className="space-y-2">
-                      {customRows.map((row, index) => (
-                        <div key={row.id} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
-                          <div className="space-y-1"><Label htmlFor={`row-date-${row.id}`} className="text-xs">{t('schedule_row_date', { n: index + 1 })}</Label>
-                            <Input id={`row-date-${row.id}`} type="date" className="h-11" value={row.due_date} onChange={e => setCustomRows(rows => rows.map(r => r.id === row.id ? { ...r, due_date: e.target.value } : r))} /></div>
-                          <div className="space-y-1"><Label htmlFor={`row-amount-${row.id}`} className="text-xs">{t('schedule_row_amount', { n: index + 1 })}</Label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="space-y-1.5"><Label htmlFor="inst-months">কত মাসে দেবে?</Label>
+                          <Input id="inst-months" type="number" inputMode="numeric" min="1" max="60" className="h-11" placeholder="যেমন 6" value={instMonths}
+                            onChange={e => { setInstMonths(e.target.value); buildInstalments(e.target.value, instFirst); }} /></div>
+                        <div className="space-y-1.5"><Label htmlFor="inst-first-date">প্রথম কিস্তির তারিখ</Label>
+                          <Input id="inst-first-date" type="date" className="h-11" min={isoIn(1)} value={instFirst}
+                            onChange={e => { setInstFirst(e.target.value); buildInstalments(instMonths, e.target.value); }} /></div>
+                      </div>
+                      {Number(instMonths) > 0 && customRows.map((row, index) => (
+                        <div key={row.id} className="grid grid-cols-[5.5rem_1fr_1fr] items-end gap-2">
+                          <span className="pb-3 text-sm font-medium">Payment {index + 1}</span>
+                          <div className="space-y-1"><Label htmlFor={`row-date-${row.id}`} className="text-xs">তারিখ</Label>
+                            <Input id={`row-date-${row.id}`} type="date" className="h-11" value={row.due_date}
+                              onChange={e => { const v = e.target.value; if (index === 0) { setInstFirst(v); setCustomRows(rows => rows.map((r, i) => ({ ...r, due_date: v ? addMonthsIso(v, i) : r.due_date }))); }
+                                else setCustomRows(rows => rows.map(r => r.id === row.id ? { ...r, due_date: v } : r)); }} /></div>
+                          <div className="space-y-1"><Label htmlFor={`row-amount-${row.id}`} className="text-xs">টাকা</Label>
                             <Input id={`row-amount-${row.id}`} inputMode="decimal" className="h-11 tabular-nums" value={row.amount} aria-invalid={row.amount !== '' && toPaisa(row.amount) === null}
                               onChange={e => setCustomRows(rows => rows.map(r => r.id === row.id ? { ...r, amount: e.target.value.trim() } : r))} /></div>
-                          <Button type="button" variant="ghost" size="icon" className="size-11" disabled={customRows.length === 1} aria-label={t('schedule_row_remove', { n: index + 1 })}
-                            onClick={() => setCustomRows(rows => rows.filter(r => r.id !== row.id))}><Trash2 aria-hidden="true" /></Button>
                         </div>
                       ))}
-                      {(() => {
-                        // Never changed for you: the difference is shown, and filling it is a click.
+                      {Number(instMonths) > 0 && (() => {
                         const entered = customRows.reduce<bigint | null>((sum, r) => { const v = toPaisa(r.amount); return sum === null || v === null ? null : sum + v; }, BigInt(0));
                         const gap = entered !== null && remainingPaisa !== null ? remainingPaisa - entered : null;
-                        return (
-                          <div className="flex flex-wrap items-center gap-2 text-sm">
-                            {gap !== null && gap !== BigInt(0) ? <span role="status" className="text-destructive tabular-nums">{t(gap > BigInt(0) ? 'schedule_gap_short' : 'schedule_gap_over', { amount: f.money(fromPaisa(gap > BigInt(0) ? gap : -gap)) })}</span>
-                              : gap !== null ? <span role="status" className="text-muted-foreground">{t('schedule_gap_ok')}</span> : null}
-                            <Button type="button" variant="outline" size="sm" onClick={() => setCustomRows(rows => [...rows, { id: crypto.randomUUID(), due_date: rows.length ? rows[rows.length - 1].due_date : isoIn(30), amount: '' }])}>{t('schedule_row_add')}</Button>
-                            {gap !== null && gap !== BigInt(0) && customRows.length > 0 ? (
-                              <Button type="button" variant="outline" size="sm" onClick={() => {
-                                const others = customRows.slice(0, -1).reduce((sum, r) => sum + (toPaisa(r.amount) ?? BigInt(0)), BigInt(0));
-                                const last = remainingPaisa! - others;
-                                if (last > BigInt(0)) setCustomRows(rows => rows.map((r, i) => i === rows.length - 1 ? { ...r, amount: fromPaisa(last) } : r));
-                              }}>{t('schedule_fill_last')}</Button>
-                            ) : null}
-                          </div>
-                        );
+                        return gap === null ? null : gap === BigInt(0)
+                          ? <p role="status" className="text-sm text-muted-foreground">কিস্তির মোট বাকি টাকার সমান ✓</p>
+                          : <p role="status" className="text-sm text-destructive tabular-nums">কিস্তির মোট বাকির চেয়ে {f.money(fromPaisa(gap > BigInt(0) ? gap : -gap))} {gap > BigInt(0) ? 'কম' : 'বেশি'}</p>;
                       })()}
                     </div>
                   )}
-                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={reminders} onChange={e => setReminders(e.target.checked)} />{t('schedule_reminders')}</label>
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4" checked={reminders} onChange={e => setReminders(e.target.checked)} />SMS রিমাইন্ডার পাঠান (প্রতিটি তারিখের আগের দিন)</label>
                   {preview?.error ? <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-2.5 text-sm">{preview.error}</p> : null}
-                  {preview?.quote?.schedule?.length ? (
-                    <div className="overflow-x-auto"><table className="w-full text-sm tabular-nums"><caption className="sr-only">{t('schedule_preview')}</caption>
-                      <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-1">#</th><th>{t('schedule_col_date')}</th><th className="text-right">{t('schedule_col_amount')}</th></tr></thead>
-                      <tbody>{preview.quote.schedule.map(row => <tr key={row.installment_no} className="border-b last:border-0"><td className="py-1">{row.installment_no}</td><td>{f.date(row.due_date)}</td><td className="text-right">{f.money(row.amount)}</td></tr>)}</tbody>
-                    </table></div>
-                  ) : !preview && !previewProblem ? <p role="status" className="text-xs text-muted-foreground">{t('schedule_checking')}</p> : null}
                 </section>
               )}
                 {cart.length > 0 && !pricingReady && !pricingError ? <p role="status" className="text-sm text-muted-foreground">{t('pricing_wait')}</p> : null}
                 {pricingError ? <div role="alert" className="space-y-2 rounded-md border border-destructive/30 bg-destructive/10 p-2.5 text-sm"><p>{t('pricing_failed', { reason: pricingError })}</p><div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => setPricingAttempt(value => value + 1)}>{t('pricing_retry')}</Button>{couponCode ? <Button type="button" variant="outline" onClick={() => { setCouponCode(''); setCouponInput(''); }}>{t('coupon_remove')}</Button> : null}</div></div> : null}
+              {cart.length > 0 ? <BillDiscount cart={cart} onApply={amounts => setCart(prev => prev.map(c => ({ ...c, discount: amounts[c.productId] ?? '' })))} /> : null}
               <dl className="space-y-1.5 rounded-md border bg-muted/40 p-3 text-sm" aria-label={t('summary_label')}>
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">{t('subtotal')}</dt>
@@ -1282,5 +1306,58 @@ export default function POSPage() {
         </AlertDialogContent>
       </AlertDialog>
     </fieldset>
+  );
+}
+
+/**
+ * Whole-bill discount, as a percent or a flat taka amount. It is spread over the
+ * cart lines in proportion to each line's gross (the last line takes the paisa
+ * left over), so the server prices, checks limits and posts it as line discounts.
+ */
+function BillDiscount({ cart, onApply }: { cart: CartItem[]; onApply: (amounts: Record<string, string>) => void }) {
+  const [kind, setKind] = useState<'percent' | 'flat'>('percent');
+  const [value, setValue] = useState('');
+  const grossOf = (c: CartItem) => toPaisa((c.qty * c.unitPrice).toFixed(2)) ?? BigInt(0);
+  const grossTotal = cart.reduce((sum, c) => sum + grossOf(c), BigInt(0));
+  const v = value.trim() === '' ? null : Number(value);
+  let total: bigint | null = null;
+  if (v !== null && Number.isFinite(v) && v >= 0) {
+    total = kind === 'percent'
+      ? (v <= 100 ? (grossTotal * BigInt(Math.round(v * 100)) + BigInt(5000)) / BigInt(10000) : null)
+      : toPaisa(v.toFixed(2));
+    if (total !== null && total > grossTotal) total = null;
+  }
+  function apply(amount: bigint) {
+    const out: Record<string, string> = {};
+    let left = amount;
+    cart.forEach((c, i) => {
+      const share = i === cart.length - 1 ? left : grossTotal > BigInt(0) ? (amount * grossOf(c)) / grossTotal : BigInt(0);
+      left -= share;
+      out[c.productId] = share > BigInt(0) ? fromPaisa(share) : '';
+    });
+    onApply(out);
+  }
+  return (
+    <div className="space-y-2 rounded-md border p-3">
+      <div className="text-sm font-medium">বিলের ডিসকাউন্ট</div>
+      <div className="flex flex-wrap items-center gap-2">
+        <div role="radiogroup" aria-label="ডিসকাউন্টের ধরন" className="inline-flex rounded-md border overflow-hidden">
+          {(['percent', 'flat'] as const).map(k => (
+            <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)}
+              className={`px-3 h-10 text-sm ${kind === k ? 'bg-primary text-primary-foreground' : 'bg-background hover:bg-muted'}`}>
+              {k === 'percent' ? '% শতাংশ' : '৳ ফ্ল্যাট'}
+            </button>
+          ))}
+        </div>
+        <Input aria-label="ডিসকাউন্টের পরিমাণ" inputMode="decimal" placeholder={kind === 'percent' ? '0 %' : '0 ৳'} value={value}
+          onChange={e => setValue(e.target.value.trim())} className="h-10 w-28 tabular-nums" aria-invalid={value !== '' && total === null} />
+        <Button type="button" variant="secondary" className="h-10" disabled={total === null} onClick={() => total !== null && apply(total)}>প্রয়োগ</Button>
+        <Button type="button" variant="ghost" className="h-10" onClick={() => { setValue(''); apply(BigInt(0)); }}>মুছুন</Button>
+      </div>
+      <p className={`text-xs ${value !== '' && total === null ? 'text-destructive' : 'text-muted-foreground'}`}>
+        {value !== '' && total === null ? 'সঠিক পরিমাণ দিন (মোটের বেশি নয়, % হলে ১০০-এর বেশি নয়)'
+          : total !== null ? `ডিসকাউন্ট ৳${fromPaisa(total)} · প্রতিটি প্রোডাক্টে ভাগ হয়ে যাবে` : 'শতাংশ বা টাকার অঙ্ক দিয়ে প্রয়োগ চাপুন'}
+      </p>
+    </div>
   );
 }

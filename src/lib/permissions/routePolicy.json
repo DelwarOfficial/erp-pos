@@ -1017,6 +1017,38 @@
     "exception": null
   },
   {
+    "file": "v1/dues/[saleId]/receive/route.ts",
+    "method": "POST",
+    "permissions": [
+      "payment.pay.branch"
+    ],
+    "exception": null
+  },
+  {
+    "file": "v1/dues/[saleId]/route.ts",
+    "method": "GET",
+    "permissions": [
+      "sale.read"
+    ],
+    "exception": null
+  },
+  {
+    "file": "v1/dues/calendar/route.ts",
+    "method": "GET",
+    "permissions": [
+      "sale.read"
+    ],
+    "exception": null
+  },
+  {
+    "file": "v1/dues/route.ts",
+    "method": "GET",
+    "permissions": [
+      "sale.read"
+    ],
+    "exception": null
+  },
+  {
     "file": "v1/employees/[id]/route.ts",
     "method": "GET",
     "permissions": [
@@ -1546,15 +1578,6 @@
     "exception": null
   },
   {
-    "file": "v1/payments/[id]/refund/route.ts",
-    "method": "POST",
-    "permissions": [
-      "payment.refund.branch",
-      "approval.resolve"
-    ],
-    "exception": null
-  },
-  {
     "file": "v1/payments/[id]/cheque/bounce/route.ts",
     "method": "POST",
     "permissions": [
@@ -1567,6 +1590,15 @@
     "method": "POST",
     "permissions": [
       "cheque.clear"
+    ],
+    "exception": null
+  },
+  {
+    "file": "v1/payments/[id]/refund/route.ts",
+    "method": "POST",
+    "permissions": [
+      "payment.refund.branch",
+      "approval.resolve"
     ],
     "exception": null
   },
@@ -1710,6 +1742,16 @@
     "exception": null
   },
   {
+    "file": "v1/products/stock-in/route.ts",
+    "method": "POST",
+    "permissions": [
+      "stock_adjustment.post",
+      "product.create",
+      "category.manage"
+    ],
+    "exception": null
+  },
+  {
     "file": "v1/purchase-returns/route.ts",
     "method": "GET",
     "permissions": [
@@ -1842,6 +1884,38 @@
     "method": "GET",
     "permissions": [
       "report.execute"
+    ],
+    "exception": null
+  },
+  {
+    "file": "v1/reports/payments-period/route.ts",
+    "method": "GET",
+    "permissions": [
+      "payment.read"
+    ],
+    "exception": null
+  },
+  {
+    "file": "v1/reports/sales-overview/route.ts",
+    "method": "GET",
+    "permissions": [
+      "sale.read"
+    ],
+    "exception": null
+  },
+  {
+    "file": "v1/reports/sales-period/route.ts",
+    "method": "GET",
+    "permissions": [
+      "sale.read"
+    ],
+    "exception": null
+  },
+  {
+    "file": "v1/reports/stock-value/route.ts",
+    "method": "GET",
+    "permissions": [
+      "inventory.read"
     ],
     "exception": null
   },

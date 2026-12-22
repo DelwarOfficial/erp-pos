@@ -25,6 +25,8 @@ import { Loader2, CreditCard, Plus, RefreshCw, ArrowUpRight, ArrowDownToLine } f
 import { toast } from 'sonner';
 import { ErrorState, EmptyState } from '@/components/shared/StateList';
 import { apiFetch } from '@/lib/api/client';
+import { PaymentsPeriodPanel } from '@/components/reports/PeriodReports';
+import { openPrint } from '@/lib/api/openPrint';
 import { useDashboardSession } from '@/components/dashboard/session';
 import { EntityPicker, type BusinessEntity } from '@/components/shared/EntityPicker';
 
@@ -300,6 +302,7 @@ export default function PaymentsPage() {
     <div className="space-y-6">
       <PageHeader icon={<CreditCard className="h-6 w-6" aria-hidden="true" />} title={t('title')} description={t('subtitle')}
         actions={<Button type="button" className="min-h-11" onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />{t('new')}</Button>} />
+      <PaymentsPeriodPanel />
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
@@ -554,6 +557,11 @@ export default function PaymentsPage() {
                                 </Button>
                               )}
                             </>
+                          )}
+                          {p.direction !== 'outgoing' && (
+                            <Button asChild variant="outline" size="sm">
+                              <a href={`/print/payment/${p.id}`} onClick={e => { e.preventDefault(); void openPrint(`/print/payment/${p.id}`); }} aria-label={`রসিদ ${p.reference_no}`}>রসিদ</a>
+                            </Button>
                           )}
                           <Button asChild variant="outline" size="sm">
                             <Link href={`/dashboard/payments/${p.id}`} aria-label={t('view_named', { ref: p.reference_no })}>{t('view')}</Link>

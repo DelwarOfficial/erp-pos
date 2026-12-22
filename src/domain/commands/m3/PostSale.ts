@@ -22,14 +22,13 @@ import { priceSaleItem } from '@/domain/tax/priceSaleItem';
 import { DomainError } from '@/lib/errors/codes';
 import { nextDocumentNumber } from '@/lib/numbering';
 import { buildSchedule, type PaymentArrangement } from '@/domain/receivables/schedule';
-import { installmentBalances } from '@/domain/receivables/balances';
 import { getApprovalThresholds } from '@/lib/approval/thresholds';
 import { receiptDebitAccount } from '@/domain/commands/m3/Payments';
 import { tenderGiftCard } from '@/domain/commands/m6/Loyalty';
 import { couponDiscount } from '@/domain/loyalty/coupons';
 import { consumePointsConfirmation } from '@/domain/loyalty/confirmations';
 import { earnPointsForSale, loyaltyAccounts, spendPointsForSale, TAKA_PER_POINT_SPENT } from '@/domain/loyalty/points';
-import { localDate, isoFromDate } from '@/domain/receivables/calendar';
+import { localDate } from '@/domain/receivables/calendar';
 import { normalizeBdMobile } from '@/domain/receivables/phone';
 import { requireDistinctApproval, distinctApprovalAuditData, SALE_DISCOUNT_REQUEST_TYPE, type DistinctApproval } from '@/lib/approval/distinctApprover';
 import { requireOwnOpenShift } from '@/lib/shifts/requireOwnOpenShift';
@@ -376,10 +375,7 @@ export async function postSale(
 
   // ── D05: Credit sale validation (§20.D05) ──
   // Credit sale = payments don't cover the full grand total.
-  // Credit sales are disabled by default (feature flag credit_sales).
-  // When enabled: customer must exist, have credit limit > 0, not be overdue,
-  // and the new exposure (existing AR + this sale's unpaid amount) must not exceed credit limit.
-  // Walk-in customers cannot make credit sales.
+  // Any registered customer may buy on due; walk-in customers cannot.
   const company = await tx.company.findFirst({ where: { id: input.companyId }, select: { timezone: true } });
   const companyTimezone = company?.timezone ?? 'Asia/Dhaka';
   const totalPaid = input.payments.reduce((sum, p) => sum.plus(p.amount), new Prisma.Decimal(0));
@@ -388,88 +384,23 @@ export async function postSale(
   const unpaidAmount = grandTotal.minus(totalPaid);
 
   if (isCreditSale) {
-    // Check feature flag
-    const creditFlag = await tx.featureFlag.findFirst({
-      where: { companyId: input.companyId, flagKey: 'credit_sales' },
-    });
-    if (!creditFlag?.enabled) {
-      throw new DomainError(
-        'FEATURE_NOT_ENABLED',
-        'Credit sales are not enabled for this company. Enable the credit_sales feature flag or pay the full amount.',
-        { flag: 'credit_sales' },
-        403,
-      );
-    }
-
-    // Walk-in customers cannot make credit sales
+    // Shop rule: any registered customer may take the rest on due (one date or
+    // instalments). No feature flag, credit limit or overdue block; the due is
+    // tracked on the sale's schedule and shown on the invoice.
     if (!input.customerId) {
       throw new DomainError(
         'VALIDATION_FAILED',
-        'Credit sales require a registered customer (walk-in customers cannot buy on credit)',
+        'বাকিতে বিক্রির জন্য গ্রাহক বাছাই করুন (walk-in customers cannot buy on due)',
         {},
         400,
       );
     }
-
-    // Load customer with credit info
     const customer = await tx.customer.findFirst({
       where: { id: input.customerId, companyId: input.companyId, isActive: true, deletedAt: null },
+      select: { id: true },
     });
     if (!customer) {
       throw new DomainError('RESOURCE_NOT_FOUND', 'Customer not found or inactive', {}, 404);
-    }
-
-    const creditLimit = new Prisma.Decimal(customer.creditLimit ?? 0);
-    if (creditLimit.lte(0)) {
-      throw new DomainError(
-        'CREDIT_LIMIT_EXCEEDED',
-        `Customer ${customer.name} has no credit limit set (credit limit = 0)`,
-        { customer_id: input.customerId, credit_limit: 0 },
-        409,
-      );
-    }
-
-    // Current exposure and overdue status, from what the customer's
-    // installments still owe (src/domain/receivables/balances.ts). This used to
-    // be all sales minus all payments in floating point, and blocked any
-    // customer with a sale older than 30 days -- even one paid in full at the
-    // till -- which barred every returning customer from credit.
-    const today = localDate(companyTimezone);
-    const balances = await installmentBalances(tx, input.companyId, { customerId: input.customerId });
-    // The limit is in BDT; installments are in their own sale's currency.
-    // Convert each at the rate its sale recorded before adding them up (a
-    // ৳20,000 limit must not admit $1,000 of credit). BDT sales are at rate 1.
-    const saleRates = new Map((balances.length ? await tx.sale.findMany({
-      where: { companyId: input.companyId, id: { in: [...new Set(balances.map(b => b.saleId))] } },
-      select: { id: true, exchangeRate: true },
-    }) : []).map(s => [s.id, new Prisma.Decimal(s.exchangeRate)]));
-    const currentAR = balances.reduce((sum, b) => sum.plus(b.outstanding.mul(saleRates.get(b.saleId) ?? 1)), new Prisma.Decimal(0));
-    const overdue = balances.find(b => b.outstanding.gt(0) && isoFromDate(b.dueDate) < today);
-    if (overdue) {
-      throw new DomainError(
-        'CUSTOMER_OVERDUE',
-        `Customer ${customer.name} has an overdue installment (${overdue.saleReferenceNo} #${overdue.installmentNo}, due ${isoFromDate(overdue.dueDate)}). Credit sale blocked until it is paid.`,
-        { customer_id: input.customerId, sale_id: overdue.saleId, installment_id: overdue.installmentId, due_date: isoFromDate(overdue.dueDate) },
-        409,
-      );
-    }
-
-    // Check credit limit: current AR + new unpaid amount must not exceed credit limit
-    const unpaidBase = unpaidAmount.mul(input.exchangeRate);
-    const newExposure = unpaidBase.plus(currentAR);
-    if (newExposure.gt(creditLimit)) {
-      throw new DomainError(
-        'CREDIT_LIMIT_EXCEEDED',
-        `Credit limit exceeded for customer ${customer.name}: current AR = ৳${currentAR.toFixed(2)}, this sale unpaid = ৳${unpaidBase.toFixed(2)}, total exposure = ৳${newExposure.toFixed(2)}, credit limit = ৳${creditLimit.toFixed(2)}`,
-        {
-          customer_id: input.customerId,
-          current_ar: currentAR.toFixed(2),
-          unpaid_amount: unpaidAmount.toFixed(2),
-          new_exposure: newExposure.toFixed(2),
-          credit_limit: creditLimit.toFixed(2),
-        },
-        409,
-      );
     }
   }
 

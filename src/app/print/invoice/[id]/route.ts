@@ -33,6 +33,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         branch: { select: { name: true, address: true, phone: true } },
         company: { select: { displayName: true, legalName: true, bin: true, tin: true } },
         customer: { select: { name: true, phone: true, address: true, taxIdentifier: true } },
+        installments: {
+          where: { status: 'scheduled' },
+          orderBy: { installmentNo: 'asc' },
+          select: { installmentNo: true, dueDate: true, amount: true, allocations: { select: { allocatedAmount: true } } },
+        },
       },
     });
   });
@@ -90,6 +95,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     // Summed as decimals, then converted once, so paisa do not drift.
     amountPaid: sale.payments.reduce((sum, a) => sum.plus(a.allocatedAmount), new Prisma.Decimal(0)).toNumber(),
     notes: sale.saleNote ?? undefined,
+    paymentSchedule: sale.installments.map(row => ({
+      installmentNo: row.installmentNo,
+      dueDate: new Date(row.dueDate),
+      amount: new Prisma.Decimal(row.amount).toNumber(),
+      paid: row.allocations.reduce((sum, a) => sum.plus(a.allocatedAmount), new Prisma.Decimal(0)).toNumber(),
+    })),
   };
 
   // ── PDF format ──

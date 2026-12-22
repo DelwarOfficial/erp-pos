@@ -3,6 +3,7 @@
 // would post.
 
 import { z } from 'zod';
+import { DomainError } from '@/lib/errors/codes';
 import type { PostSaleInput } from '@/domain/commands/m3/PostSale';
 import type { PaymentArrangement } from '@/domain/receivables/schedule';
 
@@ -26,6 +27,8 @@ const PaymentSchema = z.object({
 });
 
 export const PostSaleSchema = z.object({
+  /** Sale date (YYYY-MM-DD) for entering an earlier sale; today when omitted. Never in the future. */
+  business_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   branch_id: z.string().uuid(),
   warehouse_id: z.string().uuid(),
   cashier_shift_id: z.string().uuid().optional(),
@@ -67,6 +70,17 @@ function arrangement(body: PostSaleBody): PaymentArrangement | undefined {
   return { type: 'installments', installments: a.installments.map(i => ({ dueDate: i.due_date, amount: i.amount })) };
 }
 
+/** Today: now. An earlier date: midday of that day (server local time). A future date is refused. */
+export function saleDate(date?: string): Date {
+  const now = new Date();
+  if (!date) return now;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  if (date === today) return now;
+  if (date > today) throw new DomainError('VALIDATION_FAILED', 'ভবিষ্যতের তারিখে বিক্রি করা যাবে না', { business_date: date }, 400);
+  return new Date(`${date}T12:00:00`);
+}
+
 export function postSaleInput(body: PostSaleBody, auth: { companyId: string; userId: string }): PostSaleInput {
   return {
     discountApprovalRequestId: body.discount_approval_id,
@@ -78,7 +92,7 @@ export function postSaleInput(body: PostSaleBody, auth: { companyId: string; use
     customerId: body.customer_id,
     currencyCode: body.currency_code,
     exchangeRate: body.exchange_rate,
-    businessDate: new Date(),
+    businessDate: saleDate(body.business_date),
     saleNote: body.sale_note,
     items: body.items.map(i => ({ productId: i.product_id, qty: i.qty, unitPrice: i.unit_price, discountAmount: i.discount_amount, serials: i.serials })),
     payments: body.payments.map(p => ({ paymentMethod: p.payment_method, amount: p.amount, financialAccountId: p.financial_account_id, methodReference: p.method_reference })),
