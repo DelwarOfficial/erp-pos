@@ -34,7 +34,10 @@ export async function resolveSupplier(tx: Tx, companyId: string, input: { suppli
   const n = input.new_supplier;
   if (!n?.name?.trim()) throw new DomainError('VALIDATION_FAILED', 'সাপ্লায়ার বাছাই করুন বা নতুন সাপ্লায়ারের নাম দিন', {}, 400);
   const phone = n.phone?.trim() || null;
-  const existing = phone ? await tx.supplier.findFirst({ where: { companyId, phone, deletedAt: null }, select: { id: true, name: true } }) : null;
+  // Same mobile = same supplier; with no mobile, the same name is (bulk import names suppliers only).
+  const existing = phone
+    ? await tx.supplier.findFirst({ where: { companyId, phone, deletedAt: null }, select: { id: true, name: true } })
+    : await tx.supplier.findFirst({ where: { companyId, name: n.name.trim(), deletedAt: null }, select: { id: true, name: true } });
   if (existing) return existing;
   return tx.supplier.create({ data: { companyId, name: n.name.trim(), phone, address: n.address?.trim() || null }, select: { id: true, name: true } });
 }

@@ -178,7 +178,7 @@ export default function ProductStockInPage() {
           <h1 className="text-2xl font-bold">প্রোডাক্ট যোগ করুন</h1>
           <p className="text-muted-foreground text-pretty">সেভ করলেই পরিমাণ ও মোট মূল্যসহ ইনভেন্টরিতে যোগ হবে।</p>
         </div>
-        <Link href="/dashboard/products/new/advanced" className="text-sm underline text-muted-foreground">বিস্তারিত ফর্ম (সিরিয়াল/IMEI, ব্যাচ)</Link>
+        <div className="flex flex-wrap gap-3"><Link href="/dashboard/products/import" className="text-sm font-medium underline">📄 Excel থেকে একসাথে যোগ</Link><Link href="/dashboard/products/new/advanced" className="text-sm underline text-muted-foreground">বিস্তারিত ফর্ম (সিরিয়াল/IMEI, ব্যাচ)</Link></div>
       </div>
 
       <div role="radiogroup" aria-label="প্রোডাক্টের ধরন" className="grid grid-cols-2 gap-3">
