@@ -28,7 +28,25 @@ interface DueRow {
 
 export default function DueListPage() {
   const [search, setSearch] = useState('');
-  const [rows, setRows] = useState<DueRow[] | null>(null);
+  const [allRows, setRows] = useState<DueRow[] | null>(null);
+  // Filter by the date the due was made (sale date); the latest due on top.
+  type Preset = 'all' | 'today' | 'week' | 'month' | 'year' | 'custom';
+  const [preset, setPreset] = useState<Preset>('all');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  function choose(p: Preset) {
+    setPreset(p);
+    const now = new Date(); const back = (days: number) => { const d = new Date(now); d.setDate(d.getDate() - days); return isoDay(d); };
+    if (p === 'all') { setFrom(''); setTo(''); }
+    if (p === 'today') { setFrom(isoDay(now)); setTo(isoDay(now)); }
+    if (p === 'week') { setFrom(back(6)); setTo(isoDay(now)); }
+    if (p === 'month') { setFrom(back(29)); setTo(isoDay(now)); }
+    if (p === 'year') { setFrom(back(364)); setTo(isoDay(now)); }
+  }
+  const rows = allRows === null ? null : allRows
+    .filter(r => (!from || r.sale_date >= from) && (!to || r.sale_date <= to))
+    .sort((a, b) => b.sale_date.localeCompare(a.sale_date) || b.invoice_no.localeCompare(a.invoice_no));
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -63,7 +81,7 @@ export default function DueListPage() {
       </div>
       <ExportButtons disabled={!rows?.length} spec={() => ({
         filename: `due-list-${new Date().toISOString().slice(0, 10)}`, title: 'Due List — বাকির তালিকা',
-        subtitle: `${new Date().toLocaleDateString('en-GB')}${search.trim() ? ` · খোঁজা: ${search.trim()}` : ''}`,
+        subtitle: `${new Date().toLocaleDateString('en-GB')}${from || to ? ` · ${from || '…'} – ${to || '…'}` : ''}${search.trim() ? ` · খোঁজা: ${search.trim()}` : ''}`,
         summary: [['মোট বাকি', tk(totalDue)], ['বাকি আছে', `${rows?.length ?? 0}টি ইনভয়েসে`]],
         columns: [
           { label: '#', value: (r: DueRow) => (rows ?? []).indexOf(r) + 1 }, { label: 'Customer', value: (r: DueRow) => r.customer_name }, { label: 'Phone', value: (r: DueRow) => r.customer_phone },
@@ -76,6 +94,22 @@ export default function DueListPage() {
         rows: rows ?? [],
         footer: ['', 'Total', '', '', '', '', '', '', '', totalDue, '', '', ''],
       })} />
+      </div>
+
+      <div className="flex flex-wrap items-end gap-2 rounded-md border p-3">
+        <div role="radiogroup" aria-label="সময়" className="flex flex-wrap gap-1">
+          {([['all', 'সব'], ['today', 'আজ'], ['week', 'শেষ ৭ দিন'], ['month', 'শেষ ১ মাস'], ['year', 'শেষ ১ বছর'], ['custom', 'তারিখ বাছাই']] as const).map(([k, l]) => (
+            <button key={k} type="button" role="radio" aria-checked={preset === k} onClick={() => choose(k)}
+              className={`h-10 rounded-md border px-3 text-sm ${preset === k ? 'border-primary bg-primary text-primary-foreground' : 'bg-background hover:bg-muted'}`}>{l}</button>
+          ))}
+        </div>
+        {preset === 'custom' && <>
+          <div className="space-y-1"><label htmlFor="due-from" className="text-xs text-muted-foreground">থেকে</label>
+            <Input id="due-from" type="date" className="h-10 w-40" value={from} onChange={e => setFrom(e.target.value)} /></div>
+          <div className="space-y-1"><label htmlFor="due-to" className="text-xs text-muted-foreground">পর্যন্ত</label>
+            <Input id="due-to" type="date" className="h-10 w-40" value={to} onChange={e => setTo(e.target.value)} /></div>
+        </>}
+        <span className="ml-auto pb-2 text-sm text-muted-foreground">{rows?.length ?? 0}টি বাকি · নতুন বাকি ওপরে</span>
       </div>
 
       {error && <ErrorState message={error} onRetry={() => load(search)} />}

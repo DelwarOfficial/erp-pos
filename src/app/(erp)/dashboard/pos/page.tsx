@@ -51,6 +51,8 @@ interface CartItem {
   /** Line discount in taka, as typed (empty = none). */
   discount: string;
   serials: string[];
+  /** IMEI / serial / device number(s) typed at the counter (optional, printed on the invoice). */
+  deviceNumbers?: string;
   isSerialized: boolean;
   lineTotal: number;
 }
@@ -179,6 +181,9 @@ export default function POSPage() {
   const [branchId, setBranchId] = useState('');
   const [cashierShiftId, setCashierShiftId] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('cash');
+  // How the customer pays now: one row per method (Cash 5,000 + bKash 5,000 …).
+  // The rows add up to "customer pays now"; less than the bill opens the due schedule.
+  const [payRows, setPayRows] = useState<{ id: string; method: string; amount: string }[]>(() => [{ id: crypto.randomUUID(), method: 'cash', amount: '' }]);
   const [financialAccountId, setFinancialAccountId] = useState('');
   const [posting, setPosting] = useState(false);
   const [searching, setSearching] = useState(false);
@@ -396,21 +401,40 @@ export default function POSPage() {
 
   // The payments for the chosen timing. Only what that timing uses is sent:
   // a paid-now amount typed before switching to "Pay later" is not.
+  // The account each method's money goes to: cash drawer, bank, or mobile wallet.
+  const accountFor = useCallback((method: string) => {
+    const want = method === 'cash' ? 'cash' : ['bkash', 'nagad', 'rocket'].includes(method) ? 'mobile_wallet' : 'bank';
+    return financialAccounts.find(a => a.account_type === want)?.id ?? financialAccounts.find(a => a.account_type === 'cash')?.id ?? '';
+  }, [financialAccounts]);
+
+  // Payments taken now, from the payment rows. All rows empty = the whole bill on
+  // the first row's method. Cash handed over beyond the bill is change, not payment.
   const paymentsFor = useCallback(() => {
-    if (timing === 'later') return [];
-    const primary = timing === 'full' && primaryAmount === '' ? (pricingReady ? Number(pricing!.grand_total) : 0) : Number(primaryAmount);
-    return [{ payment_method: paymentMethod, amount: primary, financial_account_id: financialAccountId },
-      ...tenders.map(tender => tender.method === 'gift_card'
-        // The card is the tender; the drawer account only files the payment record.
-        ? { payment_method: 'gift_card', amount: Number(tender.amount), financial_account_id: financialAccountId, method_reference: tender.code?.trim() ?? '' }
-        // Points are the tender too; the drawer account only files the record.
-        : tender.method === 'reward_points'
-        ? { payment_method: 'reward_points', amount: Number(tender.amount), financial_account_id: financialAccountId }
-        : { payment_method: tender.method, amount: Number(tender.amount), financial_account_id: tender.account?.id ?? '' })];
-  }, [timing, primaryAmount, pricingReady, pricing, paymentMethod, financialAccountId, tenders]);
+    if (!pricingReady) return [];
+    const filled = payRows.filter(r => r.amount.trim() !== '' && Number(r.amount) > 0);
+    if (payRows.every(r => r.amount.trim() === '')) {
+      return [{ payment_method: payRows[0].method, amount: Number(pricing!.grand_total), financial_account_id: accountFor(payRows[0].method) }];
+    }
+    const grand = Number(pricing!.grand_total);
+    let over = Math.round((filled.reduce((s, r) => s + Number(r.amount), 0) - grand) * 100) / 100;
+    return filled.map(r => {
+      let amount = Number(r.amount);
+      if (over > 0 && r.method === 'cash') { const cut = Math.min(over, amount); amount = Math.round((amount - cut) * 100) / 100; over = Math.round((over - cut) * 100) / 100; }
+      return { payment_method: r.method, amount, financial_account_id: accountFor(r.method) };
+    }).filter(p => p.amount > 0);
+  }, [payRows, pricingReady, pricing, accountFor]);
 
   const paidPaisa = paymentsFor().reduce<bigint | null>((sum, p) => { const v = toPaisa(p.amount); return sum === null || v === null ? null : sum + v; }, BigInt(0));
   const remainingPaisa = paidPaisa === null ? null : grandPaisa - paidPaisa;
+  const rowsTotal = payRows.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+  const changeBack = pricingReady && payRows.some(r => r.method === 'cash') ? Math.max(0, Math.round((rowsTotal - Number(pricing!.grand_total)) * 100) / 100) : 0;
+  useEffect(() => {
+    if (!pricingReady) return;
+    const allEmpty = payRows.every(r => r.amount.trim() === '');
+    const next: Timing = allEmpty || (paidPaisa !== null && paidPaisa >= grandPaisa) ? 'full' : paidPaisa === BigInt(0) ? 'later' : 'part';
+    setTiming(t0 => (t0 === next ? t0 : next));
+    setFinancialAccountId(accountFor(payRows[0].method));
+  }, [payRows, pricingReady, paidPaisa, grandPaisa, accountFor]);
 
   // The schedule for what is left. The server splits and checks it; equal
   // installments are never divided here.
@@ -423,15 +447,6 @@ export default function POSPage() {
   }, [timing, scheduleMode, dueDate, installmentCount, firstDue, intervalKind, intervalValue, customRows]);
 
 
-  // "Customer pays now": empty or the full bill → paid in full; 0 → all on due;
-  // anything less → part now, and the due schedule appears.
-  const changePayNow = useCallback((text: string) => {
-    setPayNow(text);
-    const paid = text.trim() === '' ? null : toPaisa(Number(text).toFixed(2));
-    if (paid === null || !pricingReady || paid >= grandPaisa) { setTiming('full'); setPrimaryAmount(''); setCashReceived(text); return; }
-    if (paid === BigInt(0)) { setTiming('later'); setPrimaryAmount(''); setCashReceived(''); return; }
-    setTiming('part'); setPrimaryAmount(fromPaisa(paid)); setCashReceived(fromPaisa(paid));
-  }, [pricingReady, grandPaisa]);
 
   // N monthly instalments from the first date, the due split equally (last one takes the paisa left over).
   const buildInstalments = useCallback((monthsText: string, first: string) => {
@@ -510,7 +525,8 @@ export default function POSPage() {
       const d = discountOf(c);
       return { product_id: c.productId, qty: c.qty, unit_price: c.unitPrice,
         ...(d && d > BigInt(0) ? { discount_amount: Number(fromPaisa(d)) } : {}),
-        serials: c.isSerialized ? c.serials : undefined };
+        serials: c.isSerialized ? c.serials : undefined,
+        ...(c.deviceNumbers?.trim() ? { device_numbers: c.deviceNumbers.trim() } : {}) };
     }),
     payments: paymentsFor(),
     ...(couponCode ? { coupon_code: couponCode } : {}),
@@ -538,7 +554,7 @@ export default function POSPage() {
     }
     if (timing !== 'full' && !customer) return t('err.credit_customer');
     const payments = paymentsFor();
-    if (payments.length && !financialAccountId) return t('err.account');
+    if (payments.some(p => !p.financial_account_id)) return t('err.account');
     if (payments.some(payment => payment.payment_method === 'cash') && !cashierShifts.some(s => s.branch?.id === branchId)) return t('err.shift');
     if (payments.some(payment => !payment.financial_account_id || toPaisa(payment.amount) === null || payment.amount <= 0
         || (payment.payment_method === 'gift_card' && !('method_reference' in payment && payment.method_reference)))) return t('err.tenders');
@@ -608,7 +624,7 @@ export default function POSPage() {
       }
       toast.success(t('saved_toast', { ref: data.referenceNo, amount: f.money(data.grandTotal) }));
       setPostedSale(data); saleRetry.current = null; setPrimaryAmount(''); setTenders([]); setCustomer(null);
-      setCart([]); setCashReceived(''); setTiming('full'); setPayNow(''); setInstMonths(''); setReminders(false); setSaleDate(isoIn(0)); setSchedulePreview(null); setDiscountApprovalId('');
+      setCart([]); setCashReceived(''); setTiming('full'); setPayNow(''); setPayRows([{ id: crypto.randomUUID(), method: 'cash', amount: '' }]); setInstMonths(''); setReminders(false); setSaleDate(isoIn(0)); setSchedulePreview(null); setDiscountApprovalId('');
     } catch {
       // The request may have reached the server. Say so instead of inviting a blind retry.
       toast.error(t('err.network'));
@@ -860,24 +876,6 @@ export default function POSPage() {
                 </div>
               )}
 
-              {/* Quick add: tap a product without searching. */}
-              {!search.trim() && quickProducts.length > 0 && (
-                <div className="mt-3 space-y-1.5">
-                  <h3 className="text-xs font-medium text-muted-foreground">{t('quick_add')}</h3>
-                  <div role="group" aria-label={t('quick_add')} className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
-                    {quickProducts.map(p => (
-                      <button key={p.id} type="button" onClick={() => addToCart(p)}
-                        className="flex min-h-16 flex-col justify-between rounded-md border bg-background p-2.5 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.98] motion-reduce:active:scale-100">
-                        <span className="line-clamp-2 font-medium">{p.name}</span>
-                        <span className="mt-1 flex flex-wrap items-center justify-between gap-1 text-xs text-muted-foreground">
-                          <span className="tabular-nums">{f.money(p.default_price)}</span>
-                          {p.is_serialized ? <Badge variant="secondary" className="text-[10px]">{t('needs_serial')}</Badge> : null}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
             </CardContent>
           </Card>
 
@@ -929,6 +927,13 @@ export default function POSPage() {
                             <Trash2 className="text-destructive" aria-hidden="true" />
                           </Button>
                         </div>
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor={`imei-${item.productId}`} className="text-xs">IMEI / সিরিয়াল নম্বর (ঐচ্ছিক)</Label>
+                        <Input id={`imei-${item.productId}`} autoComplete="off" maxLength={500} className="h-11 font-mono text-sm"
+                          placeholder={item.qty > 1 ? 'একাধিক হলে কমা দিয়ে লিখুন' : 'প্রোডাক্টের গায়ের IMEI বা সিরিয়াল'}
+                          value={item.deviceNumbers ?? ''} onChange={e => setCart(prev => prev.map(c => c.productId === item.productId ? { ...c, deviceNumbers: e.target.value } : c))} />
+                        <p className="text-xs text-muted-foreground">দিলে ইনভয়েসে প্রোডাক্টের নিচে ছাপা হবে। না দিলেও বিক্রি হবে।</p>
                       </div>
                       <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
                         <div className="space-y-1">
@@ -997,135 +1002,37 @@ export default function POSPage() {
                 <QuickCreateCustomer open={canCreateCustomer && addCustomer !== null} onOpenChange={open => { if (!open) setAddCustomer(null); }} prefill={addCustomer?.prefill ?? ''}
                   onSelected={setCustomer} />
                 {customer && timing === 'full' ? <Button type="button" variant="ghost" disabled={posting} onClick={() => setCustomer(null)}>{t('customer_clear')}</Button> : !customer ? <p className={`text-xs ${timing !== 'full' ? 'text-destructive' : 'text-muted-foreground'}`}>{timing !== 'full' ? t('err.credit_customer') : t('customer_walk_in')}</p> : null}
-                {timing !== 'later' && <>
-                <div className="space-y-1.5" role="radiogroup" aria-labelledby="payment-method-label">
-                  <span id="payment-method-label" className="text-sm font-medium leading-none">{t('method')}</span>
-                  <div className="grid grid-cols-3 gap-2">
-                    {PAYMENT_METHODS.map(method => (
-                      <button key={method} type="button" role="radio" aria-checked={paymentMethod === method}
-                        onClick={() => setPaymentMethod(method)}
-                        className={`min-h-12 rounded-md border px-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.97] motion-reduce:active:scale-100 ${paymentMethod === method ? 'border-primary bg-primary text-primary-foreground' : 'bg-background hover:bg-accent'}`}>
-                        {t(`method_${method}`)}
-                      </button>
+                <section aria-labelledby="pay-title" className="space-y-2 border-t pt-3">
+                  <h3 id="pay-title" className="text-sm font-semibold">গ্রাহক কীভাবে দিচ্ছে</h3>
+                  {payRows.map((row, index) => (
+                    <div key={row.id} className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
+                      <div className="space-y-1"><Label htmlFor={`pay-method-${row.id}`} className="text-xs">মাধ্যম {payRows.length > 1 ? index + 1 : ''}</Label>
+                        <select id={`pay-method-${row.id}`} className="h-11 w-full rounded-md border bg-background px-2 text-base" value={row.method}
+                          onChange={e => setPayRows(rows => rows.map(r => r.id === row.id ? { ...r, method: e.target.value } : r))}>
+                          {([['cash', 'Cash'], ['bkash', 'bKash'], ['nagad', 'Nagad'], ['rocket', 'Rocket'], ['card', 'Card'], ['bank_transfer', 'Bank']] as const).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                        </select></div>
+                      <div className="space-y-1"><Label htmlFor={`pay-amount-${row.id}`} className="text-xs">টাকা</Label>
+                        <Input id={`pay-amount-${row.id}`} type="number" inputMode="decimal" min="0" step="any" className="h-11 text-base tabular-nums"
+                          placeholder={payRows.length === 1 && pricingReady ? String(grandTotal) : '0'} value={row.amount}
+                          onChange={e => setPayRows(rows => rows.map(r => r.id === row.id ? { ...r, amount: e.target.value } : r))} /></div>
+                      <Button type="button" variant="ghost" size="icon" className="size-11" disabled={payRows.length === 1} aria-label={`মাধ্যম ${index + 1} মুছুন`}
+                        onClick={() => setPayRows(rows => rows.filter(r => r.id !== row.id))}><Trash2 aria-hidden="true" /></Button>
+                    </div>
+                  ))}
+                  <Button type="button" variant="outline" size="sm" className="min-h-10"
+                    onClick={() => setPayRows(rows => [...rows, { id: crypto.randomUUID(), method: rows.some(r => r.method === 'cash') ? 'bkash' : 'cash', amount: '' }])}>
+                    <Plus aria-hidden="true" />আরেকটি মাধ্যম যোগ করুন</Button>
+                  <div className="space-y-1 rounded-md bg-muted/50 p-3 text-sm tabular-nums">
+                    <div className="flex justify-between font-semibold"><span>গ্রাহক এখন দিচ্ছে</span><span>{f.money(payRows.every(r => r.amount.trim() === '') && pricingReady ? grandTotal : rowsTotal)}</span></div>
+                    {payRows.length > 1 && payRows.filter(r => Number(r.amount) > 0).map(r => (
+                      <div key={r.id} className="flex justify-between text-xs text-muted-foreground"><span>{([['cash', 'Cash'], ['bkash', 'bKash'], ['nagad', 'Nagad'], ['rocket', 'Rocket'], ['card', 'Card'], ['bank_transfer', 'Bank']] as const).find(([v]) => v === r.method)?.[1]}</span><span>{f.money(Number(r.amount))}</span></div>
                     ))}
+                    {changeBack > 0 && <div className="flex justify-between text-green-700"><span>ফেরত দিন (ক্যাশ)</span><span>{f.money(changeBack)}</span></div>}
+                    {timing === 'full'
+                      ? <p className="text-xs text-muted-foreground">টাকা ফাঁকা রাখলে পুরো বিল প্রথম মাধ্যমে ধরা হবে। কোনো বাকি নেই।</p>
+                      : <div className="flex justify-between rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 font-semibold" role="status"><span>বাকি (Due)</span><span>{remainingPaisa !== null ? f.money(fromPaisa(remainingPaisa)) : '—'}</span></div>}
                   </div>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="fin-account-id">{t('account')}<span aria-hidden="true" className="text-destructive"> *</span></Label>
-                  <Select
-                    value={financialAccountId}
-                    onValueChange={setFinancialAccountId}
-                    disabled={optionsLoading || !!optionsError || financialAccounts.length === 0}
-                    required
-                  >
-                    <SelectTrigger id="fin-account-id" className="w-full" aria-required="true" aria-describedby="account-help">
-                      <SelectValue
-                        placeholder={
-                          optionsLoading ? t('loading') :
-                          financialAccounts.length === 0 ? t('account_none') :
-                          t('account_placeholder')
-                        }
-                      />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {financialAccounts.map(a => (
-                        <SelectItem key={a.id} value={a.id}>
-                          {a.name} ({a.account_type.replaceAll('_', ' ')})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <p id="account-help" className="text-xs text-muted-foreground">{t('account_help')}</p>
-                </div>
-                </>}
-
-              {timing !== 'later' && (
-              <div className="space-y-3 border-t pt-3">
-                {tenders.length === 0 ? (
-                  <p className="text-sm text-muted-foreground" role="status">{!pricingReady ? t('amount_wait') : timing === 'full' ? t('paid_in_full_note', { amount: f.money(grandTotal) }) : `এখন জমা: ${f.money(Number(primaryAmount || 0))}`}</p>
-                ) : (
-                <div className="space-y-1.5">
-                  <Label htmlFor="primary-payment-amount">{t(timing === 'part' ? 'amount_part' : 'amount_now')}{timing === 'part' ? <span aria-hidden="true" className="text-destructive"> *</span> : null}</Label>
-                  <Input id="primary-payment-amount" type="number" inputMode="decimal" min="0" step="any" className="h-12 text-base tabular-nums" aria-describedby="amount-now-help"
-                    placeholder={timing === 'part' ? '0' : pricingReady ? String(grandTotal) : t('amount_wait')} value={primaryAmount} onChange={e => setPrimaryAmount(e.target.value)} />
-                  <p id="amount-now-help" className="text-xs text-muted-foreground text-pretty">{t(timing === 'part' ? 'amount_part_help' : 'amount_now_help')}</p>
-                </div>
-                )}
-                {paymentMethod === 'cash' && (
-                  <div className="space-y-1.5">
-                    <Label htmlFor="cash-received">{t('cash_received')}</Label>
-                    <Input id="cash-received" type="number" inputMode="decimal" min="0" step="any" className="h-12 text-base tabular-nums" value={cashReceived} onChange={e => setCashReceived(e.target.value)} aria-describedby="cash-change" />
-                    <p id="cash-change" role="status" className={`text-sm tabular-nums ${changeDue !== null && changeDue < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
-                      {changeDue === null ? t('cash_change_hint') : changeDue < 0 ? t('cash_short', { amount: f.money(-changeDue) }) : t('cash_change', { amount: f.money(changeDue) })}
-                    </p>
-                  </div>
-                )}
-                {tenders.map((tender, index) => (
-                  <div key={tender.id} className="space-y-2 rounded-md border p-3">
-                    <h3 className="text-sm font-medium">{t('split_title', { n: index + 1 })}</h3>
-                    <Label htmlFor={`tender-method-${tender.id}`}>{t('split_method')}</Label>
-                    <select id={`tender-method-${tender.id}`} className="h-11 w-full rounded-md border bg-background px-2 text-base" value={tender.method} onChange={e => setTenders(current => current.map(row => row.id === tender.id ? { ...row, method: e.target.value } : row))}>
-                      {SPLIT_METHODS.map(method => <option key={method} value={method}>{t(`method_${method}`)}</option>)}
-                    </select>
-                    {tender.method === 'gift_card' ? (
-                      <>
-                        <Label htmlFor={`tender-code-${tender.id}`}>{t('split_gift_code')}</Label>
-                        <Input id={`tender-code-${tender.id}`} autoComplete="off" className="h-11 text-base" value={tender.code ?? ''} onChange={e => setTenders(current => current.map(row => row.id === tender.id ? { ...row, code: e.target.value } : row))} />
-                      </>
-                    ) : tender.method === 'reward_points' ? (
-                      <p role="status" className="text-sm text-muted-foreground">
-                        {!customer ? t('points_need_customer')
-                          : points?.customerId === customer.id ? t('points_balance', { points: points.points, value: f.money(points.points) })
-                          : t('points_loading')}
-                      </p>
-                    ) : (
-                      <EntityPicker label={t('split_account', { n: index + 1 })} endpoint={`/api/v1/financial-accounts?is_active=true${branchId ? `&branch_id=${branchId}` : ''}`} serverSearch={false} value={tender.account} onChange={account => setTenders(current => current.map(row => row.id === tender.id ? { ...row, account } : row))} />
-                    )}
-                    <Label htmlFor={`tender-amount-${tender.id}`}>{t(tender.method === 'reward_points' ? 'split_points' : 'split_amount')}</Label>
-                    <Input id={`tender-amount-${tender.id}`} type="number" inputMode="decimal" min="0" step="any" className="h-11 text-base tabular-nums" value={tender.amount} onChange={e => setTenders(current => current.map(row => row.id === tender.id ? { ...row, amount: e.target.value } : row))} />
-                    {tender.method === 'reward_points' && customer && pointsTotal > 0 ? (
-                      <div className="space-y-2 rounded-md bg-muted/40 p-2.5" aria-live="polite">
-                        {confirmedPoints ? (
-                          <p role="status" className="flex items-center gap-1.5 text-sm font-medium text-success-foreground"><CheckCircle2 className="size-4" aria-hidden="true" />{t('points_confirmed', { points: pointsTotal })}</p>
-                        ) : pointsConfirm && pointsConfirm.intent === pointsIntent ? (
-                          <>
-                            <Label htmlFor="points-code">{t('points_code_label', { phone: pointsConfirm.phone })}</Label>
-                            <div className="flex gap-2">
-                              <Input id="points-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} className="h-11 flex-1 text-base tabular-nums tracking-widest"
-                                value={pointsCode} onChange={e => setPointsCode(e.target.value.replace(/\D/g, ''))} aria-describedby="points-code-error"
-                                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void verifyPointsCode(); } }} />
-                              <Button type="button" className="min-h-11" disabled={pointsCode.length !== 6 || !!pointsBusy} onClick={() => void verifyPointsCode()}>
-                                {pointsBusy === 'verify' ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}{t('points_code_confirm')}</Button>
-                            </div>
-                            <Button type="button" variant="ghost" size="sm" className="min-h-9 px-2" disabled={!!pointsBusy} onClick={() => void sendPointsCode()}>{t('points_code_resend')}</Button>
-                          </>
-                        ) : (
-                          <>
-                            <p className="text-sm text-muted-foreground">{t('points_consent_help')}</p>
-                            <Button type="button" variant="outline" className="min-h-11" disabled={!!pointsBusy || !Number.isInteger(pointsTotal)} onClick={() => void sendPointsCode()}>
-                              {pointsBusy === 'send' ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}{t('points_code_send')}</Button>
-                          </>
-                        )}
-                        {pointsError ? <p id="points-code-error" role="alert" className="text-sm text-destructive">{pointsError}</p> : null}
-                      </div>
-                    ) : null}
-                    <Button variant="outline" type="button" onClick={() => setTenders(current => current.filter(row => row.id !== tender.id))}>{t('split_remove', { n: index + 1 })}</Button>
-                  </div>
-                ))}
-                <Button type="button" variant="ghost" size="sm" className="min-h-10 px-2" onClick={() => setTenders(current => [...current, { id: crypto.randomUUID(), method: 'card', account: null, amount: '' }])}><Plus aria-hidden="true" />{t('split_add')}</Button>
-              </div>
-              )}
-                {/* When the customer pays — separate from how they pay. */}
-                <div className="space-y-1.5">
-                  <Label htmlFor="pay-now">গ্রাহক এখন দিচ্ছে (৳)</Label>
-                  <Input id="pay-now" type="number" inputMode="decimal" min="0" step="any" className="h-12 text-base tabular-nums"
-                    placeholder={pricingReady ? `পুরো টাকা: ${grandTotal}` : '0'} value={payNow} onChange={e => changePayNow(e.target.value)} />
-                  {timing === 'full'
-                    ? <p className="text-xs text-muted-foreground">ফাঁকা রাখলে বা পুরো টাকা দিলে কোনো বাকি থাকবে না।</p>
-                    : <p role="status" className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm font-semibold tabular-nums">
-                        বাকি (Due): {remainingPaisa !== null ? f.money(fromPaisa(remainingPaisa)) : '—'}
-                      </p>}
-                </div>
+                </section>
 
               <div className="space-y-2">
                 {couponOpen || couponCode ? (

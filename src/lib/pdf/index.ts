@@ -229,6 +229,8 @@ export interface InvoiceTemplateData {
     /** Warranty length captured on the sale line (months). */
     warrantyMonths?: number;
     serials?: InvoiceWarrantySerial[];
+    /** IMEI / serial / device number(s) typed at the counter. */
+    deviceNumbers?: string;
   }>;
   subtotal: number;
   taxTotal: number;
@@ -295,6 +297,7 @@ export function renderInvoiceHtml(data: InvoiceTemplateData): string {
         ${item.code ? `<div style="font-size:10.5px;color:#64748b;font-family:ui-monospace,Consolas,monospace;">${escapeHtml(item.code)}</div>` : ''}
         ${item.description ? `<div style="font-size:11px;color:#64748b;margin-top:2px;">${escapeHtml(item.description)}</div>` : ''}
         ${item.serials?.length ? `<div style="font-size:10.5px;color:#475569;margin-top:3px;">S/N: ${item.serials.map(s => escapeHtml(s.serialNumber)).join(', ')}</div>` : ''}
+        ${item.deviceNumbers ? `<div style="font-size:11px;color:#0f172a;margin-top:3px;font-family:ui-monospace,Consolas,monospace;"><strong>IMEI/Serial:</strong> ${escapeHtml(item.deviceNumbers)}</div>` : ''}
         ${item.warrantyMonths ? `<span style="display:inline-block;margin-top:4px;padding:1px 7px;border-radius:999px;background:#fef3c7;color:#92400e;font-size:10px;font-weight:600;">${item.warrantyMonths}-month warranty</span>` : ''}
       </td>
       <td style="padding:8px 10px;text-align:right;vertical-align:top;white-space:nowrap;">${item.qty}${item.unit ? ` <span style="color:#64748b;font-size:11px;">${escapeHtml(item.unit)}</span>` : ''}</td>

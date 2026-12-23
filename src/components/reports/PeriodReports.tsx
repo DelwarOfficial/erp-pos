@@ -138,7 +138,7 @@ export function SalesPeriodPanel() {
 // ── Payments ───────────────────────────────────────────────────────────────
 interface PaymentsData {
   totals: { payments: number; total: string; from_sales: string; due_collected: string; by_method: Record<string, string> };
-  items: { payment_id: string; reference_no: string; date: string; time: string; customer_name: string; customer_phone: string | null; method: string; amount: string; kind: 'sale' | 'due_collection'; invoices: string[] }[];
+  items: { payment_id: string; reference_no: string; date: string; time: string; customer_name: string; customer_phone: string | null; method: string; methods: { method: string; amount: string }[]; amount: string; kind: 'sale' | 'due_collection'; invoices: string[] }[];
 }
 
 export function PaymentsPeriodPanel() {
@@ -158,25 +158,25 @@ export function PaymentsPeriodPanel() {
             <Stat label={`মোট জমা (${data.totals.payments}টি)`} value={tk(data.totals.total)} tone="text-green-700" />
             <Stat label="নতুন বিক্রি থেকে" value={tk(data.totals.from_sales)} />
             <Stat label="বাকি আদায় (Due collect)" value={tk(data.totals.due_collected)} />
-            <div className="rounded-md border p-3"><div className="text-xs text-muted-foreground">কীভাবে এসেছে</div>
-              <div className="text-sm">{Object.keys(data.totals.by_method).length ? Object.entries(data.totals.by_method).map(([m, v]) => <div key={m} className="flex justify-between gap-2"><span>{METHOD[m] ?? m}</span><span className="tabular-nums">{tk(v)}</span></div>) : '—'}</div></div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Filter value={filter} onChange={setFilter} options={[['all', 'সব'], ['sale', 'নতুন বিক্রি'], ['due_collection', 'বাকি আদায়']]} />
+            <MethodTiles byMethod={data.totals.by_method} />
+          <Filter value={filter} onChange={setFilter} options={[['all', 'সব'], ['sale', 'নতুন বিক্রি'], ['due_collection', 'বাকি আদায়']]} />
             <ExportButtons spec={() => paymentsExport(data, p.from, p.to, filter)} />
           </div>
           {data.items.length === 0 ? <p className="text-sm text-muted-foreground">এই সময়ে কোনো জমা নেই।</p> : (
             <div className="overflow-x-auto rounded-md border">
               <table className="w-full text-sm">
-                <thead className="bg-muted/60 text-left"><tr><th className="px-3 py-2">রসিদ</th><th className="px-3 py-2">তারিখ</th><th className="px-3 py-2">গ্রাহক</th><th className="px-3 py-2">ধরন</th><th className="px-3 py-2">ইনভয়েস</th><th className="px-3 py-2">মাধ্যম</th><th className="px-3 py-2 text-right">টাকা</th></tr></thead>
-                <tbody>{data.items.map(r => (
+                <thead className="bg-muted/60 text-left"><tr><th className="px-3 py-2">ক্রমিক</th><th className="px-3 py-2">রসিদ</th><th className="px-3 py-2">তারিখ</th><th className="px-3 py-2">গ্রাহক</th><th className="px-3 py-2">ধরন</th><th className="px-3 py-2">ইনভয়েস</th><th className="px-3 py-2">মাধ্যম</th><th className="px-3 py-2 text-right">টাকা</th></tr></thead>
+                <tbody>{data.items.map((r, idx) => (
                   <tr key={r.payment_id} className="border-t hover:bg-muted/40">
+                    <td className="px-3 py-2 tabular-nums">{idx + 1}</td>
                     <td className="px-3 py-2"><a href={`/print/payment/${r.payment_id}`} onClick={e => { e.preventDefault(); void openPrint(`/print/payment/${r.payment_id}`); }} className="font-mono text-xs underline">{r.reference_no}</a></td>
                     <td className="px-3 py-2">{day(r.date)}</td>
                     <td className="px-3 py-2">{r.customer_name}<div className="text-xs text-muted-foreground">{r.customer_phone}</div></td>
                     <td className="px-3 py-2"><Badge variant={r.kind === 'sale' ? 'default' : 'secondary'}>{r.kind === 'sale' ? 'নতুন বিক্রি' : 'বাকি আদায়'}</Badge></td>
                     <td className="px-3 py-2 font-mono text-xs">{r.invoices.join(', ')}</td>
-                    <td className="px-3 py-2">{METHOD[r.method] ?? r.method}</td>
+                    <td className="px-3 py-2">{r.methods.map(m => <div key={m.method} className="flex justify-between gap-3 text-xs"><span>{METHOD[m.method] ?? m.method}</span>{r.methods.length > 1 && <span className="tabular-nums text-muted-foreground">{tk(m.amount)}</span>}</div>)}</td>
                     <td className="px-3 py-2 text-right font-semibold tabular-nums">{tk(r.amount)}</td>
                   </tr>
                 ))}</tbody>
@@ -218,9 +218,41 @@ function paymentsExport(data: PaymentsData, from: string, to: string, filter: st
     columns: [
       { label: '#', value: r => data.items.indexOf(r) + 1 }, { label: 'Receipt', value: r => r.reference_no }, { label: 'Date', value: r => r.date },
       { label: 'Customer', value: r => r.customer_name }, { label: 'Phone', value: r => r.customer_phone }, { label: 'Type', value: r => KIND[r.kind] },
-      { label: 'Invoice', value: r => r.invoices.join(', ') }, { label: 'Method', value: r => METHOD[r.method] ?? r.method }, { label: 'Amount', value: r => r.amount, numeric: true },
+      { label: 'Invoice', value: r => r.invoices.join(', ') }, { label: 'Method', value: r => r.methods.map(m => `${METHOD[m.method] ?? m.method} ${Number(m.amount)}`).join(' + ') }, { label: 'Amount', value: r => r.amount, numeric: true },
     ],
     rows: data.items,
     footer: ['', 'Total', '', '', '', '', '', '', data.totals.total],
   };
+}
+
+// ── Money by method: how much came in as Cash, bKash, Nagad, Rocket, Card, Bank ──
+const TILE_METHODS: [string, string][] = [['cash', 'ক্যাশ (হাতে)'], ['bkash', 'বিকাশ'], ['nagad', 'নগদ'], ['rocket', 'রকেট'], ['card', 'কার্ড'], ['bank_transfer', 'ব্যাংক']];
+
+export function MethodTiles({ byMethod }: { byMethod: Record<string, string> }) {
+  const other = Object.entries(byMethod).filter(([m]) => !TILE_METHODS.some(([k]) => k === m));
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+      {TILE_METHODS.map(([k, l]) => (
+        <div key={k} className={`rounded-md border p-2.5 ${Number(byMethod[k] ?? 0) > 0 ? '' : 'opacity-60'}`}>
+          <div className="text-xs text-muted-foreground">{l}</div>
+          <div className="font-semibold tabular-nums">{tk(byMethod[k] ?? 0)}</div>
+        </div>
+      ))}
+      {other.map(([m, v]) => (
+        <div key={m} className="rounded-md border p-2.5"><div className="text-xs text-muted-foreground">{METHOD[m] ?? m}</div><div className="font-semibold tabular-nums">{tk(v)}</div></div>
+      ))}
+    </div>
+  );
+}
+
+/** Today's (or a range's) money by method for one kind of payment; used on Collect Payment. */
+export function MethodTotalsToday({ filter, title }: { filter: 'all' | 'sale' | 'due_collection'; title: string }) {
+  const p = usePeriod();
+  const { data } = useReport<PaymentsData>('/api/v1/reports/payments-period', p.from, p.to, filter);
+  return (
+    <Card>
+      <CardHeader className="space-y-3"><CardTitle>{title} — মোট {data ? tk(data.totals.total) : '…'}</CardTitle><PeriodPicker p={p} /></CardHeader>
+      <CardContent>{data ? <MethodTiles byMethod={data.totals.by_method} /> : <p className="text-sm text-muted-foreground">লোড হচ্ছে…</p>}</CardContent>
+    </Card>
+  );
 }

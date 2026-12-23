@@ -18,6 +18,7 @@ import { postStockAdjustment } from '@/domain/commands/m2/PostStockAdjustment';
 import { validateProductActivation } from '@/domain/invariants/productActivation';
 import { DomainError, errorResponse } from '@/lib/errors/codes';
 import { getCorrelationId } from '@/lib/http';
+import { addToSupplierBill, resolveSupplier, supplierDue, SUPPLIER_PAY_METHODS } from '@/domain/suppliers/supplierBills';
 
 const money = z.number().min(0).max(1_000_000_000);
 const StockInSchema = z.discriminatedUnion('mode', [
@@ -25,6 +26,10 @@ const StockInSchema = z.discriminatedUnion('mode', [
     mode: z.literal('new'),
     warehouse_id: z.string().uuid(),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    // Supplier: an existing one, or a new one with phone / address. Money paid to them now.
+    supplier_id: z.string().uuid().optional(),
+    new_supplier: z.object({ name: z.string().trim().min(1).max(200), phone: z.string().trim().max(30).optional(), address: z.string().trim().max(500).optional() }).optional(),
+    supplier_paid: z.array(z.object({ method: z.enum(SUPPLIER_PAY_METHODS), amount: z.number().min(0) })).max(6).optional(),
     name: z.string().trim().min(1).max(255),
     category_id: z.string().uuid().optional(),
     new_category_name: z.string().trim().min(1).max(120).optional(),
@@ -40,6 +45,10 @@ const StockInSchema = z.discriminatedUnion('mode', [
     mode: z.literal('previous'),
     warehouse_id: z.string().uuid(),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    // Supplier: an existing one, or a new one with phone / address. Money paid to them now.
+    supplier_id: z.string().uuid().optional(),
+    new_supplier: z.object({ name: z.string().trim().min(1).max(200), phone: z.string().trim().max(30).optional(), address: z.string().trim().max(500).optional() }).optional(),
+    supplier_paid: z.array(z.object({ method: z.enum(SUPPLIER_PAY_METHODS), amount: z.number().min(0) })).max(6).optional(),
     product_id: z.string().uuid(),
     quantity: z.number().positive().max(10_000_000),
     purchase_price: money.optional(),
@@ -209,6 +218,14 @@ export async function POST(req: NextRequest) {
               items: [{ productId, quantityDelta: body.quantity, unitCost }],
             }, correlationId);
 
+            // The supplier's bill for that day: this line, and anything paid to them now.
+            const supplier = await resolveSupplier(tx, companyId, { supplier_id: body.supplier_id, new_supplier: body.new_supplier });
+            const bill = await addToSupplierBill(tx, {
+              companyId, supplierId: supplier.id, branchId: warehouse.branchId, date: stockDate, userId: auth.userId,
+              product: { id: product.id, name: product.name, code: product.code }, qty: body.quantity, unitCost,
+              paid: body.supplier_paid,
+            });
+            const owed = await supplierDue(tx, companyId, supplier.id);
             const stock = await tx.warehouseStock.findFirst({ where: { companyId, productId, warehouseId: warehouse.id } });
             const qtyOnHand = Number(stock?.qtyOnHand ?? 0);
             return {
@@ -218,6 +235,7 @@ export async function POST(req: NextRequest) {
                   purchase_price: Number(product.referenceCost), sale_price: Number(product.defaultPrice), created },
                 added: { quantity: body.quantity, unit_cost: unitCost, value: Math.round(body.quantity * unitCost * 100) / 100 },
                 stock: { warehouse_id: warehouse.id, qty_on_hand: qtyOnHand },
+                supplier: { id: supplier.id, name: supplier.name, bill, total_due: owed },
                 adjustment,
               },
               resourceType: 'product',

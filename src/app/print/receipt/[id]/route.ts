@@ -41,7 +41,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     businessDate: new Date(sale.businessDate),
     cashierName: sale.biller?.name ?? '—',
     items: sale.items.map(item => ({
-      name: item.product.name,
+      name: item.deviceNumbers ? `${item.product.name} (IMEI: ${item.deviceNumbers})` : item.product.name,
       qty: parseFloat(String(item.qty)),
       unitPrice: parseFloat(String(item.unitPriceSnapshot)),
       lineTotal: parseFloat(String(item.lineTotal)),

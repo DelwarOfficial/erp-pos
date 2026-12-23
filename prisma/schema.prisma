@@ -2883,6 +2883,8 @@ model SaleItem {
   taxAmount             Decimal  @default(0) @map("tax_amount")
   lineTotal             Decimal  @default(0) @map("line_total")
   warrantyMonthsSnapshot Int?   @map("warranty_months_snapshot")
+  /// IMEI / serial / device number(s) typed at the counter; optional, printed on the invoice.
+  deviceNumbers         String?  @map("device_numbers")
   inventoryIssueSource  String   @default("sale") @map("inventory_issue_source") // sale/service_request/none
 
   company    Company    @relation(fields: [companyId], references: [id], onDelete: Restrict)
@@ -5159,4 +5161,68 @@ model BankReconciliationLine {
   @@index([reconciliationId])
   @@index([matchStatus])
   @@map("bank_reconciliation_lines")
+}
+
+// ── Supplier bills: goods taken from a supplier at the counter (stock-in) ──
+// One bill per supplier per day; what was paid and what is still owed to them.
+model SupplierBill {
+  id          String   @id @default(uuid())
+  companyId   String   @map("company_id")
+  billNo      String   @map("bill_no")
+  supplierId  String   @map("supplier_id")
+  branchId    String?  @map("branch_id")
+  billDate    DateTime @map("bill_date") 
+  total       Decimal  @default(0) 
+  createdBy   String   @map("created_by")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+
+  items    SupplierBillItem[]
+  payments SupplierPayment[]
+
+  @@unique([companyId, billNo])
+  @@unique([companyId, supplierId, billDate])
+  @@index([companyId])
+  @@index([supplierId])
+  @@map("supplier_bills")
+}
+
+model SupplierBillItem {
+  id          String   @id @default(uuid())
+  companyId   String   @map("company_id")
+  billId      String   @map("bill_id")
+  productId   String   @map("product_id")
+  productName String   @map("product_name")
+  productCode String   @map("product_code")
+  qty         Decimal  
+  unitCost    Decimal  @map("unit_cost") 
+  lineTotal   Decimal  @map("line_total") 
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  bill SupplierBill @relation(fields: [billId], references: [id])
+
+  @@index([companyId])
+  @@index([billId])
+  @@map("supplier_bill_items")
+}
+
+model SupplierPayment {
+  id                 String   @id @default(uuid())
+  companyId          String   @map("company_id")
+  billId             String   @map("bill_id")
+  supplierId         String   @map("supplier_id")
+  amount             Decimal  
+  method             String
+  financialAccountId String?  @map("financial_account_id")
+  paidAt             DateTime @default(now()) @map("paid_at")
+  note               String?
+  createdBy          String   @map("created_by")
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  bill SupplierBill @relation(fields: [billId], references: [id])
+
+  @@index([companyId])
+  @@index([billId])
+  @@index([supplierId])
+  @@map("supplier_payments")
 }

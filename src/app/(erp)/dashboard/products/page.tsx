@@ -6,7 +6,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -114,10 +114,10 @@ export default function ProductsPage() {
         </CardContent>
       </Card>
 
-      <Card>
+      {/* The list shows only search results; nothing is listed until something is searched. */}
+      {search.trim() && <Card>
         <CardHeader>
           <CardTitle>{t('list.count', { count: items.length })}</CardTitle>
-          <CardDescription>{t('list.help')}</CardDescription>
         </CardHeader>
         <CardContent>
           {loading ? (
@@ -165,7 +165,7 @@ export default function ProductsPage() {
             </div>
           )}
         </CardContent>
-      </Card>
+      </Card>}
     </div>
   );
 }

@@ -25,14 +25,27 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
           branch: { select: { name: true, address: true, phone: true } },
           customer: { select: { name: true, phone: true } },
           creator: { select: { name: true } },
-          allocations: { where: { saleId: { not: null } }, select: { saleId: true, allocatedAmount: true } },
+          allocations: { where: { saleId: { not: null } }, select: { saleId: true, allocatedAmount: true, eventId: true } },
         },
       });
       if (!payment) return null;
       await requirePermission(auth, 'payment.read', payment.branchId);
       const company = await db.company.findFirst({ where: { id: companyId }, select: { displayName: true } });
+      // Payments posted together for one sale (Cash + bKash) share a business event: one receipt for all.
+      const eventId = payment.allocations[0]?.eventId;
+      const group = eventId ? await db.payment.findMany({
+        where: { companyId, paymentStatus: { not: 'reversed' }, allocations: { some: { eventId, saleId: { not: null } } } },
+        select: { id: true, referenceNo: true, paymentMethod: true, createdAt: true, allocations: { where: { saleId: { not: null } }, select: { saleId: true, allocatedAmount: true } } },
+        orderBy: { referenceNo: 'asc' },
+      }) : [];
+      const all = group.length ? group : [{ id: payment.id, referenceNo: payment.referenceNo, paymentMethod: payment.paymentMethod, createdAt: payment.createdAt, allocations: payment.allocations }];
+      const groupIds = all.map(g => g.id);
+      const firstCreated = all.reduce((t, g) => (g.createdAt < t ? g.createdAt : t), all[0].createdAt);
+      const methodTotals: Record<string, number> = {};
+      for (const g of all) methodTotals[g.paymentMethod] = (methodTotals[g.paymentMethod] ?? 0) + g.allocations.reduce((s, a) => s + num(a.allocatedAmount), 0);
+      const allAllocations = all.flatMap(g => g.allocations);
       const invoices: PaymentReceiptData['invoices'] = [];
-      for (const saleId of [...new Set(payment.allocations.map(a => a.saleId!))]) {
+      for (const saleId of [...new Set(allAllocations.map(a => a.saleId!))]) {
         const sale = await db.sale.findFirst({
           where: { id: saleId, companyId },
           select: { referenceNo: true, businessDate: true, grandTotal: true, customerNameSnapshot: true, customerPhoneSnapshot: true,
@@ -44,10 +57,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         if (!sale) continue;
         // Everything paid on this sale by posted payments made before this one.
         const earlier = await db.paymentAllocation.aggregate({
-          where: { companyId, saleId, payment: { paymentStatus: 'posted', createdAt: { lt: payment.createdAt }, id: { not: payment.id } } },
+          where: { companyId, saleId, payment: { paymentStatus: 'posted', createdAt: { lt: firstCreated }, id: { notIn: groupIds } } },
           _sum: { allocatedAmount: true },
         });
-        const paidNow = payment.allocations.filter(a => a.saleId === saleId).reduce((s, a) => s + num(a.allocatedAmount), 0);
+        const paidNow = allAllocations.filter(a => a.saleId === saleId).reduce((s, a) => s + num(a.allocatedAmount), 0);
         const dueBefore = Math.max(0, num(sale.grandTotal) - num(earlier._sum.allocatedAmount));
         invoices.push({
           invoiceNo: sale.referenceNo, saleDate: sale.businessDate, total: num(sale.grandTotal),
@@ -60,10 +73,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       const first = invoices.length ? await db.sale.findFirst({ where: { companyId, referenceNo: invoices[0].invoiceNo }, select: { customerNameSnapshot: true, customerPhoneSnapshot: true } }) : null;
       return {
         companyName: company?.displayName ?? '', branchName: payment.branch.name, branchAddress: payment.branch.address ?? undefined,
-        branchPhone: payment.branch.phone ?? undefined, receiptNo: payment.referenceNo, date: payment.businessDate,
-        method: payment.paymentMethod, methodReference: payment.methodReference ?? undefined, receivedBy: payment.creator?.name ?? undefined,
+        branchPhone: payment.branch.phone ?? undefined, receiptNo: all[0].referenceNo, date: payment.businessDate,
+        method: Object.keys(methodTotals).join('+'), methods: Object.entries(methodTotals).map(([method, amount]) => ({ method, amount })), methodReference: payment.methodReference ?? undefined, receivedBy: payment.creator?.name ?? undefined,
         customerName: payment.customer?.name ?? first?.customerNameSnapshot ?? 'Customer', customerPhone: payment.customer?.phone ?? first?.customerPhoneSnapshot ?? undefined,
-        amount: num(payment.amount), invoices,
+        amount: Object.values(methodTotals).reduce((a, b) => a + b, 0), invoices,
       };
     });
     if (!data) return NextResponse.json({ error: 'Not found' }, { status: 404 });

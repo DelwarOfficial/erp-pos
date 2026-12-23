@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { apiFetch } from '@/lib/api/client';
 import { ErrorState, LoadingState } from '@/components/shared/StateList';
 import { DueDetails, tk, day, typeLabel } from '@/components/dues/DueDetails';
+import { MethodTotalsToday } from '@/components/reports/PeriodReports';
 
 interface Entry { sale_id: string; invoice_no: string; customer_name: string; customer_phone: string | null; due_type: 'one_time' | 'instalment'; installment_no: number; instalments: number; amount: string }
 interface Calendar { month: string; today: string; total_due: string; overdue: string; month_total: string; days: Record<string, { total: string; count: number; items: Entry[] }> }
@@ -51,6 +52,8 @@ export default function CollectPaymentsPage() {
         <h1 className="text-2xl font-bold">Collect Payment (বাকি আদায়)</h1>
         <p className="text-muted-foreground">ক্যালেন্ডারে কোন দিনে কত বাকি দেখুন, দিনে ক্লিক করে কার কার বাকি দেখুন, তারপর জমা নিন।</p>
       </div>
+
+      <MethodTotalsToday filter="due_collection" title="বাকি আদায় হয়েছে" />
 
       {error && <ErrorState message="বাকির হিসাব আনা যায়নি" onRetry={load} />}
       {!cal && !error && <LoadingState label="লোড হচ্ছে…" />}

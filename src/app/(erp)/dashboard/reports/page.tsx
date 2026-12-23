@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import { LoadingState, ErrorState, EmptyState } from '@/components/shared/StateList';
 import { apiFetch } from '@/lib/api/client';
 import { SalesOverview } from '@/components/reports/SalesOverview';
+import { SalesAnalysisPanel } from '@/components/reports/SalesAnalysisPanel';
 
 type Category = 'Sales' | 'Inventory' | 'Accounting' | 'Tax' | 'HR' | 'Service' | 'Delivery';
 
@@ -136,6 +137,7 @@ export default function ReportsPage() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto p-6">
       <SalesOverview />
+      <SalesAnalysisPanel />
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2">

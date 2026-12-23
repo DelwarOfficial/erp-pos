@@ -13,6 +13,8 @@ const SaleItemSchema = z.object({
   unit_price: z.number().min(0),
   discount_amount: z.number().min(0).optional(),
   serials: z.array(z.string()).optional(),
+  /** IMEI / serial / device number(s) for this line; optional, printed on the invoice. */
+  device_numbers: z.string().trim().max(500).optional(),
 });
 
 const IsoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD');
@@ -94,7 +96,7 @@ export function postSaleInput(body: PostSaleBody, auth: { companyId: string; use
     exchangeRate: body.exchange_rate,
     businessDate: saleDate(body.business_date),
     saleNote: body.sale_note,
-    items: body.items.map(i => ({ productId: i.product_id, qty: i.qty, unitPrice: i.unit_price, discountAmount: i.discount_amount, serials: i.serials })),
+    items: body.items.map(i => ({ productId: i.product_id, qty: i.qty, unitPrice: i.unit_price, discountAmount: i.discount_amount, serials: i.serials, deviceNumbers: i.device_numbers })),
     payments: body.payments.map(p => ({ paymentMethod: p.payment_method, amount: p.amount, financialAccountId: p.financial_account_id, methodReference: p.method_reference })),
     paymentArrangement: arrangement(body),
     reminderPhone: body.reminder_phone,

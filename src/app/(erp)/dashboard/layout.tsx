@@ -39,6 +39,7 @@ const NAV_ITEMS: Array<{ href: string; icon: React.ComponentType<{ className?: s
   { href: '/dashboard/products', icon: Package, label: 'Products' },
   { href: '/dashboard/catalogue', icon: FolderTree, label: 'Categories & Brands' },
   { href: '/dashboard/inventory', icon: Boxes, label: 'Stock & Inventory' },
+  { href: '/dashboard/supplier-dues', icon: Truck, label: 'Supplier Dues' },
   { href: '/dashboard/purchases', icon: ShoppingCart, label: 'Purchases' },
   { href: '/dashboard/parties', icon: Users, label: 'Customers & Suppliers' },
   { href: '/dashboard/accounting', icon: Scale, label: 'Accounting' },
@@ -78,7 +79,7 @@ const NAV_PERMISSIONS: Record<string, string> = {
   '/dashboard/security': 'audit.view', '/dashboard/risk-tuning': 'audit.view', '/dashboard/audit': 'audit.view',
   '/dashboard/expenses': 'expense.read', '/dashboard/communications': 'communication.campaign.manage.company',
   '/dashboard/reports': 'report.execute',
-  '/dashboard/sales/credit': 'sale.post', '/dashboard/dues': 'sale.read', '/dashboard/collections': 'collection.view.branch',
+  '/dashboard/sales/credit': 'sale.post', '/dashboard/dues': 'sale.read', '/dashboard/supplier-dues': 'supplier.read', '/dashboard/collections': 'collection.view.branch',
   '/dashboard/collections/calendar': 'collection.view.branch', '/dashboard/collections/reports': 'collection.view.branch',
   '/dashboard/communications/sms': 'collection.view.branch', '/dashboard/communications/campaigns': 'communication.campaign.manage.company',
 };
@@ -86,7 +87,7 @@ const NAV_PERMISSIONS: Record<string, string> = {
 const NAV_GROUPS = [
   { key: 'home', label: 'Home', routes: [''] },
   { key: 'sales', label: 'Sales', routes: ['pos', 'sales', 'cashier', 'payments', 'dues', 'collections', 'collections/calendar', 'collections/reports', 'gift-cards'] },
-  { key: 'stock', label: 'Products & stock', routes: ['products', 'catalogue', 'inventory'] },
+  { key: 'stock', label: 'Products & stock', routes: ['products', 'catalogue', 'inventory', 'supplier-dues'] },
   { key: 'buying', label: 'Buying & contacts', routes: ['purchases', 'parties'] },
   { key: 'money', label: 'Money & accounts', routes: ['accounting', 'assets', 'bank-reconciliation', 'expenses'] },
   { key: 'daily', label: 'Day-to-day work', routes: ['deliveries', 'service', 'crm', 'hr', 'communications', 'communications/sms', 'communications/campaigns', 'reports'] },

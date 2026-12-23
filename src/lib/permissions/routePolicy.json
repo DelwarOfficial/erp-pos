@@ -1888,10 +1888,36 @@
     "exception": null
   },
   {
+    "file": "v1/reports/parties/[id]/route.ts",
+    "method": "GET",
+    "permissions": [
+      "supplier.read",
+      "sale.read"
+    ],
+    "exception": null
+  },
+  {
+    "file": "v1/reports/parties/route.ts",
+    "method": "GET",
+    "permissions": [
+      "supplier.read",
+      "customer.read"
+    ],
+    "exception": null
+  },
+  {
     "file": "v1/reports/payments-period/route.ts",
     "method": "GET",
     "permissions": [
       "payment.read"
+    ],
+    "exception": null
+  },
+  {
+    "file": "v1/reports/sales-analysis/route.ts",
+    "method": "GET",
+    "permissions": [
+      "sale.read"
     ],
     "exception": null
   },
@@ -2117,6 +2143,22 @@
     "method": "POST",
     "permissions": [
       "stock_count.post"
+    ],
+    "exception": null
+  },
+  {
+    "file": "v1/supplier-bills/[id]/pay/route.ts",
+    "method": "POST",
+    "permissions": [
+      "stock_adjustment.post"
+    ],
+    "exception": null
+  },
+  {
+    "file": "v1/supplier-bills/route.ts",
+    "method": "GET",
+    "permissions": [
+      "supplier.read"
     ],
     "exception": null
   },

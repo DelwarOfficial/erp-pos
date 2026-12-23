@@ -10,6 +10,8 @@ export interface PaymentReceiptData {
   receiptNo: string;
   date: Date;
   method: string;
+  /** Each method's share when the customer paid by more than one (Cash + bKash). */
+  methods?: { method: string; amount: number }[];
   methodReference?: string;
   receivedBy?: string;
   customerName: string;
@@ -79,7 +81,7 @@ export function renderPaymentReceiptHtml(d: PaymentReceiptData): string {
       </div>
       <div style="border:1px solid #dbe4ee;border-radius:8px;padding:10px 14px;">
         <div>Date: <strong>${day(d.date)}</strong></div>
-        <div>Method: <strong>${esc(METHOD[d.method] ?? d.method)}</strong>${d.methodReference ? ` (${esc(d.methodReference)})` : ''}</div>
+        <div>Method: <strong>${d.methods && d.methods.length > 1 ? d.methods.map(m => `${esc(METHOD[m.method] ?? m.method)} ${tk(m.amount)}`).join(' + ') : esc(METHOD[d.method] ?? d.method)}</strong>${d.methodReference ? ` (${esc(d.methodReference)})` : ''}</div>
         ${d.receivedBy ? `<div>Received by: <strong>${esc(d.receivedBy)}</strong></div>` : ''}
       </div>
     </div>

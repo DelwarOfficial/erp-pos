@@ -4,6 +4,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import { PartiesPanel } from '@/components/reports/PartiesPanel';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -54,8 +55,10 @@ export default function PartiesPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold flex items-center gap-2"><Users className="h-6 w-6" /> Customers & Suppliers</h1>
-        <p className="text-muted-foreground">Master party records. Opening balances posted as dated journal entries (M4).</p>
+        <p className="text-muted-foreground">গ্রাহক ও সাপ্লায়ার খুঁজুন, তারিখ অনুযায়ী দেখুন, PDF/Excel নিন। নিচে নতুন যোগ করা যায়।</p>
       </div>
+
+      <PartiesPanel />
 
       <div className="grid gap-6 md:grid-cols-2">
         <Card>

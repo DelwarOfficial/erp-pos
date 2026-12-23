@@ -83,6 +83,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       unitPrice: parseFloat(String(item.unitPriceSnapshot)),
       discount: parseFloat(String(item.discountAmount)) || undefined,
       warrantyMonths: item.warrantyMonthsSnapshot ?? undefined,
+      deviceNumbers: item.deviceNumbers ?? undefined,
       serials: item.serials.map(s => ({ serialNumber: s.serial.serialNumber, warrantyUntil: s.serial.warrantyExpiryDate ?? undefined })),
       lineTotal: parseFloat(String(item.lineTotal)),
       taxRate: item.taxes.reduce((sum, tax) => sum + Number(tax.rateSnapshot), 0),

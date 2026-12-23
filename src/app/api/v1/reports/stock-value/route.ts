@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
     const auth = await authenticateRequest();
     await requirePermission(auth, 'inventory.read');
     const q = new URL(req.url).searchParams;
-    const body = await runInTenantContext(auth.ctx, () => withTenant(auth.ctx, tx => stockValue(tx as Prisma.TransactionClient, auth.companyId, q.get('as_of'), q.get('search'))));
+    const body = await runInTenantContext(auth.ctx, () => withTenant(auth.ctx, tx => stockValue(tx as Prisma.TransactionClient, auth.companyId, q.get('as_of'), q.get('search'), q.get('from'))));
     return NextResponse.json(body);
   } catch (e) { return errorResponse(e, correlationId); }
 }

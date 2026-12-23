@@ -25,6 +25,7 @@ interface StockInResult {
   product: { code: string; name: string; unit: string; created: boolean };
   added: { quantity: number; unit_cost: number; value: number };
   stock: { qty_on_hand: number };
+  supplier?: { id: string; name: string; total_due: string; bill: { bill_no: string; total: string; paid: string; due: string } };
 }
 
 const NEW = '__new__';
@@ -55,6 +56,13 @@ export default function ProductStockInPage() {
   const [salePrice, setSalePrice] = useState('');
   const [warranty, setWarranty] = useState('');
   const [stockDate, setStockDate] = useState(() => iso(new Date()));
+  // Supplier: pick an existing one (search) or add a new one; the supplier stays chosen for the next product.
+  const [supplier, setSupplier] = useState<{ id: string; name: string; phone: string | null } | null>(null);
+  const [supQuery, setSupQuery] = useState('');
+  const [supHits, setSupHits] = useState<{ id: string; name: string; phone: string | null }[]>([]);
+  const [newSup, setNewSup] = useState<{ name: string; phone: string; address: string } | null>(null);
+  const [supDue, setSupDue] = useState<string | null>(null);
+  const [payRows, setPayRows] = useState<{ id: string; method: string; amount: string }[]>([{ id: 'p1', method: 'cash', amount: '' }]);
 
   const [search, setSearch] = useState('');
   const [hits, setHits] = useState<ProductHit[]>([]);
@@ -76,6 +84,18 @@ export default function ProductStockInPage() {
       setOptionsError(e instanceof Error ? e.message : 'লোড করা যায়নি');
     } finally { setLoadingOptions(false); }
   }
+
+  const [supAll, setSupAll] = useState<{ id: string; name: string; phone: string | null }[]>([]);
+  const [supOpen, setSupOpen] = useState(false);
+  useEffect(() => { void apiFetch('/api/v1/suppliers?limit=500').then(async r => { if (r.ok) setSupAll((await r.json()).items ?? []); }); }, [last]);
+  useEffect(() => {
+    const q = supQuery.trim().toLowerCase();
+    setSupHits(supAll.filter(x => !q || x.name.toLowerCase().includes(q) || (x.phone ?? '').includes(q)).slice(0, 30));
+  }, [supQuery, supAll]);
+  useEffect(() => {
+    if (!supplier) { setSupDue(null); return; }
+    void apiFetch(`/api/v1/supplier-bills?supplier_id=${supplier.id}`).then(async r => { if (r.ok) setSupDue((await r.json()).total_due); });
+  }, [supplier, last]);
 
   // Previous product search (code or name), debounced.
   useEffect(() => {
@@ -99,6 +119,7 @@ export default function ProductStockInPage() {
   const problem = useMemo(() => {
     if (!warehouseId) return 'গুদাম বাছাই করুন';
     if (!stockDate || stockDate > iso(new Date())) return 'স্টক যোগের তারিখ আজ বা আগের দিন হতে হবে';
+    if (!supplier && !(newSup && newSup.name.trim())) return 'সাপ্লায়ার বাছাই করুন বা নতুন সাপ্লায়ার যোগ করুন';
     if (mode === 'new') {
       if (!name.trim()) return 'প্রোডাক্টের নাম লিখুন';
       if (!categoryId || (categoryId === NEW && !newCategory.trim())) return 'ক্যাটাগরি বাছাই করুন বা নতুন লিখুন';
@@ -109,7 +130,7 @@ export default function ProductStockInPage() {
     if (!(ppN >= 0)) return 'কেনা দাম লিখুন';
     if (!(num(salePrice) >= 0)) return 'বিক্রয় মূল্য লিখুন';
     return null;
-  }, [stockDate, warehouseId, mode, name, categoryId, newCategory, brandId, newBrand, picked, qtyN, ppN, salePrice, unitLabel]);
+  }, [supplier, newSup, stockDate, warehouseId, mode, name, categoryId, newCategory, brandId, newBrand, picked, qtyN, ppN, salePrice, unitLabel]);
 
   function resetForm() {
     setName(''); setCategoryId(''); setNewCategory(''); setBrandId(''); setNewBrand(''); setUnit('pcs');
@@ -122,13 +143,13 @@ export default function ProductStockInPage() {
     setSaving(true);
     try {
       const body = mode === 'new' ? {
-        mode, warehouse_id: warehouseId, date: stockDate, name: name.trim(), unit,
+        mode, warehouse_id: warehouseId, date: stockDate, name: name.trim(), unit, ...(supplier ? { supplier_id: supplier.id } : { new_supplier: { name: newSup!.name.trim(), phone: newSup!.phone.trim() || undefined, address: newSup!.address.trim() || undefined } }), supplier_paid: payRows.filter(r => Number(r.amount) > 0).map(r => ({ method: r.method, amount: Number(r.amount) })),
         ...(categoryId === NEW ? { new_category_name: newCategory.trim() } : { category_id: categoryId }),
         ...(brandId === NEW ? { new_brand_name: newBrand.trim() } : brandId ? { brand_id: brandId } : {}),
         quantity: qtyN, purchase_price: ppN, sale_price: num(salePrice),
         ...(warranty ? { warranty_period_months: parseInt(warranty, 10) } : {}),
       } : {
-        mode, warehouse_id: warehouseId, date: stockDate, product_id: picked!.id,
+        mode, warehouse_id: warehouseId, date: stockDate, product_id: picked!.id, ...(supplier ? { supplier_id: supplier.id } : { new_supplier: { name: newSup!.name.trim(), phone: newSup!.phone.trim() || undefined, address: newSup!.address.trim() || undefined } }), supplier_paid: payRows.filter(r => Number(r.amount) > 0).map(r => ({ method: r.method, amount: Number(r.amount) })),
         quantity: qtyN, purchase_price: ppN, sale_price: num(salePrice),
       };
       const res = await apiFetch('/api/v1/products/stock-in', {
@@ -139,6 +160,8 @@ export default function ProductStockInPage() {
       const data = await res.json();
       if (!res.ok) { toast.error(data?.error?.message ?? 'সেভ করা যায়নি'); return; }
       setLast(data);
+      if (data.supplier && !supplier) { setSupplier({ id: data.supplier.id, name: data.supplier.name, phone: newSup?.phone || null }); setNewSup(null); }
+      setPayRows([{ id: 'p1', method: 'cash', amount: '' }]);
       toast.success(`${data.product.code} — ${data.product.name}: ${data.added.quantity} ${data.product.unit} স্টকে যোগ হয়েছে`);
       if (mode === 'new') { const [c, b] = await Promise.all([apiFetch('/api/v1/categories'), apiFetch('/api/v1/brands')]);
         if (c.ok) setCategories((await c.json()).items ?? []); if (b.ok) setBrands((await b.json()).items ?? []); }
@@ -175,6 +198,7 @@ export default function ProductStockInPage() {
             <div><div className="text-muted-foreground">যোগ হয়েছে</div><div className="font-semibold">{last.added.quantity} {last.product.unit}</div></div>
             <div><div className="text-muted-foreground">স্টক মূল্য যোগ</div><div className="font-semibold">{taka(last.added.value)}</div></div>
             <div><div className="text-muted-foreground">এখন স্টকে</div><div className="font-semibold">{last.stock.qty_on_hand} {last.product.unit}</div></div>
+            {last.supplier && <div className="col-span-2 sm:col-span-4 border-t pt-2">সাপ্লায়ার <b>{last.supplier.name}</b> · বিল {last.supplier.bill.bill_no}: মোট {taka(Number(last.supplier.bill.total))}, দিয়েছি {taka(Number(last.supplier.bill.paid))}, বাকি <b className="text-amber-700">{taka(Number(last.supplier.bill.due))}</b> · এই সাপ্লায়ারের মোট বাকি <b className="text-amber-700">{taka(Number(last.supplier.total_due))}</b></div>}
           </CardContent>
         </Card>
       )}
@@ -284,9 +308,62 @@ export default function ProductStockInPage() {
               </div>
             </div>
 
+            <div className="space-y-2 rounded-md border p-3">
+              <Label htmlFor="sup-search">সাপ্লায়ার *</Label>
+              {supplier ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted px-3 py-2 text-sm">
+                  <span><b>{supplier.name}</b> {supplier.phone && <span className="text-muted-foreground">{supplier.phone}</span>}</span>
+                  <span>আগের বাকি: <b className="text-amber-700 tabular-nums">{supDue === null ? '…' : taka(Number(supDue))}</b></span>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => { setSupplier(null); setSupQuery(''); }}>বদলান</Button>
+                </div>
+              ) : newSup ? (
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <Input aria-label="নতুন সাপ্লায়ারের নাম" placeholder="সাপ্লায়ারের নাম *" autoFocus value={newSup.name} onChange={e => setNewSup({ ...newSup, name: e.target.value })} className="min-h-[40px]" />
+                  <Input aria-label="মোবাইল নম্বর" placeholder="মোবাইল নম্বর" value={newSup.phone} onChange={e => setNewSup({ ...newSup, phone: e.target.value })} className="min-h-[40px]" />
+                  <Input aria-label="ঠিকানা" placeholder="ঠিকানা" value={newSup.address} onChange={e => setNewSup({ ...newSup, address: e.target.value })} className="min-h-[40px]" />
+                  <Button type="button" variant="ghost" size="sm" className="justify-start" onClick={() => setNewSup(null)}>আগের সাপ্লায়ার খুঁজুন</Button>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap gap-2">
+                    <div className="relative min-w-56 flex-1">
+                      <Input id="sup-search" placeholder="আগের সাপ্লায়ার খুঁজুন (নাম বা মোবাইল)" autoComplete="off" value={supQuery}
+                        onFocus={() => setSupOpen(true)} onBlur={() => setTimeout(() => setSupOpen(false), 200)} onChange={e => { setSupQuery(e.target.value); setSupOpen(true); }} className="min-h-[40px]" />
+                      {supOpen && (
+                        <ul role="listbox" className="absolute z-20 mt-1 w-full max-h-64 overflow-auto rounded-md border bg-popover shadow-md">
+                          {supHits.length === 0 && <li className="px-3 py-2 text-sm text-muted-foreground">{supAll.length ? 'মেলেনি' : 'এখনো কোনো সাপ্লায়ার নেই'}</li>}
+                          {supHits.map(h => <li key={h.id}><button type="button" role="option" aria-selected={false} className="w-full px-3 py-2 text-left hover:bg-muted" onMouseDown={e => e.preventDefault()} onClick={() => { setSupplier(h); setSupOpen(false); }}>{h.name} <span className="text-xs text-muted-foreground">{h.phone}</span></button></li>)}
+                        </ul>
+                      )}
+                    </div>
+                    <Button type="button" variant="outline" className="min-h-[40px]" onClick={() => setNewSup({ name: supQuery.trim(), phone: '', address: '' })}>➕ নতুন সাপ্লায়ার</Button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">ঘরে ক্লিক করলে সব সাপ্লায়ারের তালিকা আসবে। নতুন হলে "➕ নতুন সাপ্লায়ার" চাপুন।</p>
+                </div>
+              )}
+            </div>
+
             <div className="rounded-md bg-muted px-4 py-3 flex justify-between text-sm">
               <span>মোট স্টক মূল্য যোগ হবে</span>
               <span className="font-semibold tabular-nums">{totalValue === null ? '—' : taka(totalValue)}</span>
+            </div>
+
+            <div className="space-y-2 rounded-md border p-3">
+              <div className="text-sm font-medium">সাপ্লায়ারকে এখন কত দিচ্ছেন</div>
+              {payRows.map(r => (
+                <div key={r.id} className="grid grid-cols-[1fr_1fr_auto] gap-2">
+                  <select aria-label="মাধ্যম" className="h-10 rounded-md border bg-background px-2" value={r.method} onChange={e => setPayRows(rows => rows.map(x => x.id === r.id ? { ...x, method: e.target.value } : x))}>
+                    {([['cash', 'Cash'], ['bkash', 'bKash'], ['nagad', 'Nagad'], ['rocket', 'Rocket'], ['card', 'Card'], ['bank_transfer', 'Bank']] as const).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  </select>
+                  <Input aria-label="টাকা" type="number" min="0" step="0.01" placeholder="0" value={r.amount} onChange={e => setPayRows(rows => rows.map(x => x.id === r.id ? { ...x, amount: e.target.value } : x))} />
+                  <Button type="button" variant="ghost" size="sm" disabled={payRows.length === 1} onClick={() => setPayRows(rows => rows.filter(x => x.id !== r.id))}>মুছুন</Button>
+                </div>
+              ))}
+              <Button type="button" variant="outline" size="sm" onClick={() => setPayRows(rows => [...rows, { id: crypto.randomUUID(), method: 'bkash', amount: '' }])}>+ আরেকটি মাধ্যম</Button>
+              {(() => { const paid = payRows.reduce((s, r) => s + (Number(r.amount) || 0), 0); const due = (totalValue ?? 0) - paid;
+                return <div className="flex flex-wrap justify-between gap-2 text-sm tabular-nums"><span>দিচ্ছেন: <b>{taka(paid)}</b></span>
+                  <span className={due > 0 ? 'font-semibold text-amber-700' : due < 0 ? 'text-destructive' : ''}>{due < 0 ? `মোটের চেয়ে ${taka(-due)} বেশি` : `সাপ্লায়ার বাকি: ${taka(due)}`}</span></div>; })()}
+              <p className="text-xs text-muted-foreground">একই দিনে একই সাপ্লায়ারের সব প্রোডাক্ট একটা বিলে যোগ হয়। কিছু না দিলে পুরোটা বাকি থাকবে।</p>
             </div>
           </CardContent>
           <CardFooter className="flex justify-between gap-2">

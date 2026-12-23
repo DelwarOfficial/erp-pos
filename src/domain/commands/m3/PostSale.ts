@@ -53,6 +53,8 @@ export interface PostSaleInput {
     unitPrice: number;
     discountAmount?: number;
     serials?: string[];
+    /** IMEI / serial / device number(s) typed at the counter; optional, printed on the invoice. */
+    deviceNumbers?: string;
   }>;
   payments: Array<{
     paymentMethod: string;
@@ -490,6 +492,7 @@ export async function postSale(
         grossAmount: itemData.grossAmount, discountAmount: itemData.discountAmount,
         taxableAmount: itemData.taxableAmount, taxAmount: itemData.taxAmount, lineTotal: itemData.lineTotal,
         warrantyMonthsSnapshot: itemData.warrantyPeriodMonths,
+        deviceNumbers: input.items[itemData.lineNo - 1]?.deviceNumbers?.trim() || null,
         inventoryIssueSource: (itemData.productType === 'service' || itemData.productType === 'digital') ? 'none' : 'sale',
       },
     });
