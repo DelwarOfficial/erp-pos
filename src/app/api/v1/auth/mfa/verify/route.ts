@@ -14,7 +14,7 @@ import { DomainError, errorResponse } from '@/lib/errors/codes';
 import { getCorrelationId, getClientIp, getUserAgent } from '@/lib/http';
 import { buildRateLimitKey, resetRateLimit, DEFAULT_MFA_LIMIT } from '@/lib/auth/rateLimiter';
 import { AUTH_UNAVAILABLE_MESSAGE, checkDistributedRateLimit, resetDistributedRateLimit } from '@/lib/auth/distributedRateLimiter';
-import { issueRefreshToken } from '@/lib/auth/refreshToken';
+import { issueRefreshToken, deviceBinding } from '@/lib/auth/refreshToken';
 import { logger } from '@/lib/logging';
 
 const MfaSchema = z.object({
@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
     // Prepare cookies and audit within the session transaction. No cookies escape on rollback.
     const mfaResponse = await db.$transaction(async tx => {
       const refreshToken = await issueRefreshToken({ companyId: user.companyId, userId: user.id,
-        familyId: pending.familyId, sessionId, mfaVerified: true }, tx);
+        familyId: pending.familyId, sessionId, deviceId: deviceBinding(ua), mfaVerified: true }, tx);
       const mfaResult = await setAuthCookies({
         rotatedRefreshToken: refreshToken,
         writeCookies: false,
@@ -94,6 +94,7 @@ export async function POST(req: NextRequest) {
         branchIds,
         familyId: pending.familyId,
         sessionId,
+        deviceId: deviceBinding(ua),
         mfaVerified: true,
       });
 

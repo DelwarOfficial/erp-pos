@@ -17,6 +17,7 @@ import { getCorrelationId, getClientIp, getUserAgent } from '@/lib/http';
 import { checkDistributedRateLimit, unavailableError } from '@/lib/auth/distributedRateLimiter';
 import { DEFAULT_LOGIN_LIMIT } from '@/lib/auth/rateLimiter';
 import { revokeUserSessions } from '@/lib/auth/refreshToken';
+import { deviceBinding } from '@/lib/auth/refreshToken';
 
 const LoginSchema = z.object({
   email: z.string().email().max(150),
@@ -65,9 +66,13 @@ export async function POST(req: NextRequest) {
     }
 
     // If company_code provided, narrow to that company
-    const user = body.company_code
-      ? users.find(u => u.company.code === body.company_code)
-      : users[0];
+    const matchingUsers = body.company_code
+      ? users.filter(u => u.company.code === body.company_code)
+      : users;
+    if (!body.company_code && matchingUsers.length > 1) {
+      throw new DomainError('VALIDATION_FAILED', 'Company selection is required for this email', {}, 400);
+    }
+    const user = matchingUsers[0];
     if (!user) throw new DomainError('UNAUTHORIZED', 'Invalid credentials', {}, 401);
 
     if (!user.isActive) throw new DomainError('UNAUTHORIZED', 'Invalid credentials', {}, 401);
@@ -227,6 +232,7 @@ export async function POST(req: NextRequest) {
       isGlobal: user.accessScope === 'global' && user.company.code === 'PLATFORM',
       branchIds,
       sessionId,
+      deviceId: deviceBinding(ua),
       mfaVerified: false,
     });
 

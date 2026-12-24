@@ -4,8 +4,9 @@
 // Strategy: Double-submit cookie pattern.
 //   1. For GET/HEAD/OPTIONS requests: pass through (no CSRF needed)
 //   2. For mutations (POST/PUT/PATCH/DELETE):
-//      a. If the request has a valid Bearer token (API auth), allow (no CSRF needed for token auth)
-//      b. If the request uses cookie auth (no Bearer), require either:
+//      a. A Bearer token does not bypass CSRF when a session cookie is present.
+//         Cookie-authenticated browser requests always need CSRF protection.
+//      b. If the request uses cookie auth (no session cookie), require either:
 //         - Origin/Referer header matching the request host, OR
 //         - X-CSRF-Token header matching the erp_access cookie value (double-submit)
 //      c. Webhook endpoints (/api/v1/webhooks/*) are exempt (they use HMAC signatures)
@@ -54,9 +55,15 @@ export function proxy(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // If Bearer token is present (API auth), no CSRF needed
+  // Bearer is only CSRF-exempt for requests with no browser session cookies.
+  // A browser can send both an Authorization header and cookies, so the header
+  // alone must never turn a cookie-authenticated mutation into a CSRF bypass.
   const authHeader = headers.get('authorization');
-  if (authHeader?.startsWith('Bearer ')) {
+  const hasSessionCookie = Boolean(
+    req.cookies.get(getAccessCookieName())?.value ||
+    req.cookies.get('erp_refresh')?.value,
+  );
+  if (authHeader?.startsWith('Bearer ') && !hasSessionCookie) {
     return NextResponse.next();
   }
 

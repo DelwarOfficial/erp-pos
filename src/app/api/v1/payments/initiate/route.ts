@@ -35,6 +35,17 @@ const InitiateSchema = z.object({
   financial_account_id: z.string().uuid().optional(),
 });
 
+function requireOwnReturnUrl(req: NextRequest, providerCode: string, returnUrl: string): void {
+  if (providerCode !== 'bkash') return;
+  const url = new URL(returnUrl);
+  const configuredOrigins = [req.nextUrl.origin, process.env.APP_URL, process.env.NEXT_PUBLIC_APP_URL]
+    .filter((value): value is string => Boolean(value))
+    .map(value => new URL(value).origin);
+  if (!configuredOrigins.includes(url.origin)) {
+    throw new DomainError('VALIDATION_FAILED', 'Invalid payment return URL', {}, 400);
+  }
+}
+
 export async function POST(req: NextRequest) {
   const correlationId = getCorrelationId(req);
   try {
@@ -42,6 +53,7 @@ export async function POST(req: NextRequest) {
     await requirePermission(auth, 'sale.post');
     const idempotencyKey = requireIdempotencyKey(req);
     const body = InitiateSchema.parse(await req.json());
+    requireOwnReturnUrl(req, body.provider_code, body.return_url);
     const requestHash = computeRequestHash({ method: 'POST', path: '/api/v1/payments/initiate', body });
 
     // ── Phase 1: Create pending payment row INSIDE a transaction ──

@@ -27,6 +27,11 @@ export function generateRefreshToken(): { token: string; hash: string } {
   return { token, hash: sha256(token) };
 }
 
+/** Stable, non-secret device binding derived from the client user-agent. */
+export function deviceBinding(userAgent?: string): string | undefined {
+  return userAgent?.trim() ? sha256(userAgent.trim()) : undefined;
+}
+
 export async function issueRefreshToken(params: {
   companyId: string;
   userId: string;
@@ -80,6 +85,9 @@ export async function rotateRefreshToken(params: {
       where: { tokenHash: presentedHash, companyId: params.companyId, userId: params.userId },
     });
     if (!record) throw new Error('Refresh token not recognized');
+    if (record.deviceId && record.deviceId !== deviceBinding(params.userAgent)) {
+      throw new Error('Refresh token device binding mismatch');
+    }
     if (record.revokedAt) return { reused: record, token: null };
     if (record.expiresAt <= new Date()) throw new Error('Refresh token expired');
     const consumed = await tx.refreshToken.updateMany({
