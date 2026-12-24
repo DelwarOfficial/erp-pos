@@ -18,6 +18,7 @@ import { requireOwnOpenShift } from '@/lib/shifts/requireOwnOpenShift';
 import { saleRefundState, paymentToReverse } from '@/domain/refunds/saleRefunds';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
+import { moneyInput } from '@/lib/money/input';
 
 const PaymentMethodEnum = z.enum(['cash', 'card', 'cheque', 'bkash', 'nagad', 'rocket', 'bank_transfer', 'gift_card', 'store_credit', 'other']);
 
@@ -32,7 +33,7 @@ const CreatePaymentSchema = z.object({
   cashier_shift_id: z.string().uuid().optional(),
   currency_code: z.string().length(3).default('BDT'),
   exchange_rate: z.number().positive().default(1),
-  amount: z.number().positive(),
+  amount: moneyInput.refine(value => value > 0, 'Amount must be positive'),
   payment_method: PaymentMethodEnum,
   method_reference: z.string().max(120).optional(),
   business_date: z.string().datetime().optional(),

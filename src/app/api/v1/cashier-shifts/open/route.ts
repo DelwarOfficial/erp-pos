@@ -8,12 +8,13 @@ import { withIdempotency, computeRequestHash, requireIdempotencyKey } from '@/li
 import { openCashierShift } from '@/domain/commands/m3/CashierShift';
 import { DomainError, errorResponse } from '@/lib/errors/codes';
 import { getCorrelationId } from '@/lib/http';
+import { moneyInput } from '@/lib/money/input';
 
 const OpenSchema = z.object({
   branch_id: z.string().uuid(),
   warehouse_id: z.string().uuid(),
   cash_account_id: z.string().uuid(),
-  opening_float: z.number().min(0),
+  opening_float: moneyInput,
 });
 
 export async function POST(req: NextRequest) {

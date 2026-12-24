@@ -9,6 +9,7 @@ import { withIdempotency, computeRequestHash, requireIdempotencyKey } from '@/li
 import { postStockAdjustment } from '@/domain/commands/m2/PostStockAdjustment';
 import { DomainError, errorResponse } from '@/lib/errors/codes';
 import { getCorrelationId } from '@/lib/http';
+import { moneyInput } from '@/lib/money/input';
 import { readListPage, listPageArgs, listPageResult } from '@/lib/api/listPage';
 
 const AdjustmentSchema = z.object({
@@ -21,7 +22,7 @@ const AdjustmentSchema = z.object({
   items: z.array(z.object({
     product_id: z.string().uuid(),
     quantity_delta: z.number().refine(n => n !== 0, 'must be non-zero'),
-    unit_cost: z.number().min(0).optional(),
+        unit_cost: moneyInput.optional(),
     serial_numbers: z.array(z.string().trim().min(1).max(255)).optional(),
     batch_no: z.string().trim().min(1).max(100).optional(),
   })).min(1),

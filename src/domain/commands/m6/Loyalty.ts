@@ -15,7 +15,7 @@ export type GiftCardFunding =
 // ── IssueGiftCard ──
 export async function issueGiftCard(
   tx: Prisma.TransactionClient,
-  params: { companyId: string; branchId: string; faceValue: string; expiresAt?: Date; issuedBy: string } & GiftCardFunding,
+  params: { companyId: string; branchId: string; faceValue: string; expiresAt?: Date; issuedBy: string; cashierShiftId?: string } & GiftCardFunding,
   correlationId: string,
 ): Promise<{ giftCardId: string; code: string; faceValue: string; journalEntryId: string; paymentId: string | null }> {
   // The gift-card subledger has no currency dimension: issue in company base currency only.
@@ -77,6 +77,7 @@ export async function issueGiftCard(
       clientTxnId: card.id, paymentType: 'other', direction: 'incoming', financialAccountId,
       currencyCode: company.baseCurrencyCode, exchangeRate: '1', amount, baseAmount: amount,
       paymentMethod: 'cash', methodReference: card.id, paymentStatus: 'posted',
+      cashierShiftId: params.cashierShiftId ?? null,
       businessDate: now, receivedOrPaidAt: now, postedAt: now, createdBy: params.issuedBy,
       notes: `Gift-card issuance ${card.id}`,
     } });

@@ -63,8 +63,14 @@ export async function POST(req: NextRequest) {
       withIdempotency(
         { idempotencyKey, operation: 'gift_card.issue', requestHash, companyId: auth.companyId, userId: auth.userId },
         async () => {
+          const shift = await tx.cashierShift.findFirst({
+            where: { companyId: auth.companyId, branchId: body.branch_id, cashierId: auth.userId, status: 'open' },
+            select: { id: true },
+          });
+          if (!shift) throw new DomainError('NO_OPEN_SHIFT', 'Gift-card issuance requires an open cashier shift in this branch', {}, 409);
           const card = await issueGiftCard(tx, {
             companyId: auth.companyId, branchId: body.branch_id, issuedBy: auth.userId,
+            cashierShiftId: shift.id,
             faceValue: body.face_value, expiresAt: body.expires_at ? new Date(body.expires_at) : undefined,
             ...(body.mode === 'sold'
               ? { mode: 'sold' as const, financialAccountId: body.financial_account_id, cashReceived: body.cash_received }

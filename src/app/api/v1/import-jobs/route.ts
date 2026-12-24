@@ -9,6 +9,7 @@ import { validateImport } from '@/lib/import-export/importProcessor';
 import crypto from 'node:crypto';
 import { requireFeatureFlag } from '@/lib/featureFlags';
 import { errorMeta, logger } from '@/lib/logging';
+import { checkDistributedRateLimit, unavailableError } from '@/lib/auth/distributedRateLimiter';
 
 // GET /api/v1/import-jobs — list import jobs for the current company
 export async function GET(req: NextRequest) {
@@ -24,6 +25,9 @@ export async function GET(req: NextRequest) {
 
   try {
     await requirePermission(auth, 'import.execute.company'); await runInTenantContext(auth.ctx, async () => { await requireFeatureFlag('import_csv_enabled'); });
+    const importLimit = await checkDistributedRateLimit('import-upload-company', auth.companyId, { windowMs: 60 * 60 * 1000, maxAttempts: 20, lockMs: 60 * 60 * 1000, maxLockMs: 60 * 60 * 1000 });
+    if (importLimit.unavailable) throw unavailableError();
+    if (!importLimit.allowed) return NextResponse.json({ error: { code: 'RATE_LIMITED', message: 'Import limit reached. Try again later.' } }, { status: 429 });
   } catch (e) {
     if (e instanceof DomainError) {
       return NextResponse.json({ error: { code: e.code, message: e.message } }, { status: e.httpStatus });

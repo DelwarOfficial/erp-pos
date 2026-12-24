@@ -43,7 +43,13 @@ export async function postStockAdjustment(
   if (!warehouse) throw new DomainError('VALIDATION_FAILED', 'Select an active warehouse in this branch', {}, 400);
   if (!input.items.length || new Set(input.items.map(item => item.productId)).size !== input.items.length) throw new DomainError('VALIDATION_FAILED', 'Provide one line per product', {}, 400);
   if (!input.notes.trim() || !Number.isFinite(input.businessDate.getTime()) || !['add', 'subtract', 'damage', 'writeoff', 'reclassify', 'count_variance', 'correction'].includes(input.adjustmentType)) throw new DomainError('VALIDATION_FAILED', 'Valid adjustment type, date and explanation are required', {}, 400);
-  if (reasonCode.requiresApproval && !approvedAdjustmentId) return requestAdjustmentApproval(tx, input, correlationId);
+  const approvalThreshold = Number(process.env.STOCK_ADJUSTMENT_APPROVAL_THRESHOLD ?? '100000');
+  if (!Number.isFinite(approvalThreshold) || approvalThreshold < 0) throw new DomainError('INTERNAL_ERROR', 'Stock-adjustment approval threshold is misconfigured', {}, 500);
+  const estimatedValue = (await Promise.all(input.items.map(async item => {
+    const product = await tx.product.findFirst({ where: { id: item.productId, companyId: input.companyId, deletedAt: null }, select: { referenceCost: true } });
+    return Math.abs(item.quantityDelta) * Number(product?.referenceCost ?? 0);
+  }))).reduce((sum, value) => sum + value, 0);
+  if ((reasonCode.requiresApproval || estimatedValue >= approvalThreshold) && !approvedAdjustmentId) return requestAdjustmentApproval(tx, input, correlationId);
   const existing = approvedAdjustmentId ? await tx.stockAdjustment.findFirst({ where: { id: approvedAdjustmentId, companyId: input.companyId, status: 'pending_approval' } }) : null;
   const approval = existing?.approvalRequestId ? await tx.approvalRequest.findFirst({ where: { id: existing.approvalRequestId, companyId: input.companyId, referenceType: 'stock_adjustment', referenceId: existing.id, status: 'approved' } }) : null;
   if (approvedAdjustmentId && (!existing || !approval || approval.approvedBy === approval.requestedBy)) throw new DomainError('APPROVAL_REQUIRED', 'Independent approval is required before posting', {}, 409);
@@ -122,7 +128,7 @@ export async function postStockAdjustment(
       },
     });
     const unitCost = isInbound && !recovery
-      ? (item.unitCost ?? -1)
+      ? Number(product.referenceCost)
       : (stock ? parseFloat(stock.movingAverageCost.toString()) : 0);
     if (!Number.isFinite(unitCost) || unitCost < 0) throw new DomainError('VALIDATION_FAILED', 'Enter a nonnegative cost for added stock', {}, 400);
     if (recovery && (!stock || stock.qtyDamaged.lt(item.quantityDelta))) throw new DomainError('INVENTORY_INSUFFICIENT', 'Insufficient damaged stock to recover', {}, 409);
