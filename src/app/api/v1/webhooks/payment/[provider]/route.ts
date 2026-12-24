@@ -75,7 +75,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ pro
     select: {
       id: true, companyId: true, branchId: true, paymentStatus: true, paymentType: true,
       direction: true, baseAmount: true, currencyCode: true, exchangeRate: true,
-      businessDate: true, referenceNo: true, financialAccountId: true,
+      businessDate: true, referenceNo: true, financialAccountId: true, notes: true, createdBy: true,
     },
   });
 
@@ -168,6 +168,32 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ pro
                   branchId: localPayment.branchId, memo: `Counterparty for ${localPayment.referenceNo}` },
               ],
             }, providerReference);
+          }
+        }
+
+        // Gateway initiation records the intended sale in notes. Allocate in
+        // the same transaction as settlement so retries cannot leave a posted
+        // gateway payment unallocated or create a second allocation.
+        if (newStatus === 'posted') {
+          const saleId = localPayment.notes?.match(/(?:^|;)sale_id=([0-9a-f-]{36})(?:;|$)/i)?.[1];
+          if (saleId) {
+            const sale = await tx.sale.findFirst({ where: { id: saleId, companyId: localPayment.companyId }, select: { id: true } });
+            if (!sale) throw new Error('Gateway payment sale allocation target not found');
+            const eventId = randomUUID();
+            await tx.businessEvent.create({ data: {
+              id: eventId, companyId: localPayment.companyId, eventType: 'payment_allocated',
+              sourceType: 'payment_allocation', sourceId: localPayment.id, correlationId: providerReference, occurredAt: new Date(),
+            } });
+            await tx.paymentAllocation.create({ data: {
+              companyId: localPayment.companyId, paymentId: localPayment.id, eventId, eventLineNo: 1,
+              saleId: sale.id, allocationSource: 'direct', allocatedAmount: localPayment.baseAmount,
+              allocatedBaseAmount: localPayment.baseAmount, createdBy: localPayment.createdBy,
+            } });
+            await tx.auditLog.create({ data: {
+              companyId: localPayment.companyId, userId: null, correlationId: providerReference,
+              action: 'payment.gateway_allocated', entityType: 'payment', entityId: localPayment.id,
+              afterValue: JSON.stringify({ sale_id: sale.id, allocated_amount: localPayment.baseAmount.toFixed(2), provider: providerCode }),
+            } });
           }
         }
 

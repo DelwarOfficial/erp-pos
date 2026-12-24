@@ -404,11 +404,11 @@ export async function postSaleReturn(
     }, correlationId);
   }
 
-  // Cost of the goods actually returned to stock. Scrapped goods never
-  // re-enter inventory, so their cost stays in COGS.
+  // Cost of goods physically received back into a stock bucket. Repair and
+  // scrap returns are not inventory receipts, so their COGS must remain.
   let returnedCost = new Prisma.Decimal(0);
-  if (input.disposition !== 'scrap') {
-    for (const itemData of returnItemsData) {
+  for (const itemData of returnItemsData) {
+    if (itemData.condition === 'resalable' || itemData.condition === 'damaged') {
       returnedCost = returnedCost.plus(itemData.unitCostSnapshot.mul(itemData.qtyReturned));
     }
   }

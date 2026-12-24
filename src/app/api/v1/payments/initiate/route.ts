@@ -54,6 +54,9 @@ export async function POST(req: NextRequest) {
     const idempotencyKey = requireIdempotencyKey(req);
     const body = InitiateSchema.parse(await req.json());
     requireOwnReturnUrl(req, body.provider_code, body.return_url);
+    if (['bkash', 'nagad'].includes(body.provider_code) && !body.sale_id) {
+      throw new DomainError('VALIDATION_FAILED', 'Gateway payments must identify the sale to allocate', {}, 400);
+    }
     const requestHash = computeRequestHash({ method: 'POST', path: '/api/v1/payments/initiate', body });
 
     // ── Phase 1: Create pending payment row INSIDE a transaction ──
