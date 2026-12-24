@@ -16,6 +16,12 @@ const nextConfig: NextConfig = {
   },
 
   reactStrictMode: false,
+  experimental: {
+    // Persist the Turbopack cache between production builds so repeat builds
+    // on the small VPS reuse compiled modules instead of redoing all source files.
+    // Default is false for build in Next 16.
+    turbopackFileSystemCacheForBuild: true,
+  },
   // Browser source maps are generated only to be uploaded to Sentry, and are
   // deleted from the build output afterwards (see `sourcemaps` below). They
   // must never be served: a public .map reconstructs the whole client source.
