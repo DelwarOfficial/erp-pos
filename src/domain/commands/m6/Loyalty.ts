@@ -272,51 +272,6 @@ export async function restoreGiftCardTender(
   });
 }
 
-// ── PostGiftCardRefund ──
-// Same ledger authority: a refund appends a positive 'refund' entry referencing the
-// originating sale return (§7.6/§20.D17); face_value stays immutable. The liability
-// journal reversal is posted by the sale-return accounting layer.
-export async function postGiftCardRefund(
-  tx: Prisma.TransactionClient,
-  params: { companyId: string; giftCardId: string; saleReturnId: string; amount: number; refundedBy: string },
-  correlationId: string,
-): Promise<{ giftCardId: string; newBalance: number }> {
-  if (!Number.isFinite(params.amount)) {
-    throw new DomainError('VALIDATION_FAILED', 'Refund amount must be a finite number', {}, 400);
-  }
-  const amount = new Prisma.Decimal(params.amount);
-  if (amount.lte(0) || amount.dp() > 2) {
-    throw new DomainError('VALIDATION_FAILED', 'Positive amount with at most 2 decimal places required', {}, 400);
-  }
-  const saleReturn = await tx.saleReturn.findFirst({ where: { id: params.saleReturnId, companyId: params.companyId } });
-  if (!saleReturn) {
-    throw new DomainError('VALIDATION_FAILED', 'Valid sale return required for gift-card refund', {}, 400);
-  }
-  const card = await tx.giftCard.findFirst({ where: { id: params.giftCardId, companyId: params.companyId } });
-  if (!card) throw new DomainError('RESOURCE_NOT_FOUND', 'Gift card not found', {}, 404);
-  await tx.$queryRaw`SELECT id FROM gift_cards WHERE id = ${card.id} FOR UPDATE`;
-  const ledgerRows = await tx.$queryRaw<Array<{ total: string | null }>>`
-    SELECT COALESCE(SUM(amount_delta), 0) AS total FROM gift_card_transactions
-    WHERE gift_card_id = ${card.id} FOR UPDATE`;
-  const balance = new Prisma.Decimal(ledgerRows[0]?.total ?? 0);
-  const newBalance = balance.plus(amount);
-  const event = await tx.businessEvent.create({ data: {
-    companyId: params.companyId, eventType: 'gift_card.refunded', sourceType: 'gift_card_refund',
-    sourceId: randomUUID(), correlationId,
-  } });
-  await tx.giftCardTransaction.create({ data: {
-    companyId: params.companyId, giftCardId: card.id, entryType: 'refund',
-    amountDelta: amount, saleReturnId: saleReturn.id, eventId: event.id, createdBy: params.refundedBy,
-  } });
-  await tx.giftCard.update({ where: { id: card.id }, data: { status: 'active' } });
-  await tx.auditLog.create({
-    data: { companyId: params.companyId, userId: params.refundedBy, correlationId,
-      action: 'gift_card.refund', entityType: 'gift_card', entityId: card.id,
-      afterValue: JSON.stringify({ sale_return_id: params.saleReturnId, refund_amount: amount.toFixed(2), new_balance: newBalance.toFixed(2) }) },
-  });
-  return { giftCardId: card.id, newBalance: newBalance.toNumber() };
-}
-
 // ── RedeemCoupon ── (simplified — no coupon model in schema yet; returns validation result)
 export async function redeemCoupon(
   tx: Prisma.TransactionClient,
