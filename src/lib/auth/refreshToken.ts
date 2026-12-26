@@ -35,7 +35,7 @@ export function deviceBinding(userAgent?: string): string | undefined {
 export async function issueRefreshToken(params: {
   companyId: string;
   userId: string;
-  deviceId?: string;
+  deviceBinding?: string;
   familyId?: string;
   rotatedFromId?: string;
   sessionId?: string;
@@ -51,7 +51,7 @@ export async function issueRefreshToken(params: {
     data: {
       companyId: params.companyId,
       userId: params.userId,
-      deviceId: params.deviceId ?? null,
+      deviceBinding: params.deviceBinding ?? null,
       tokenHash: hash,
       familyId,
       sessionId: params.sessionId ?? null,
@@ -75,7 +75,6 @@ export async function rotateRefreshToken(params: {
   presentedToken: string;
   companyId: string;
   userId: string;
-  deviceId?: string;
   ip?: string;
   userAgent?: string;
 }): Promise<IssuedRefreshToken> {
@@ -85,7 +84,7 @@ export async function rotateRefreshToken(params: {
       where: { tokenHash: presentedHash, companyId: params.companyId, userId: params.userId },
     });
     if (!record) throw new Error('Refresh token not recognized');
-    if (record.deviceId && record.deviceId !== deviceBinding(params.userAgent)) {
+    if (record.deviceBinding && record.deviceBinding !== deviceBinding(params.userAgent)) {
       throw new Error('Refresh token device binding mismatch');
     }
     if (record.revokedAt) return { reused: record, token: null };
@@ -98,7 +97,7 @@ export async function rotateRefreshToken(params: {
     if (consumed.count !== 1) return { reused: record, token: null };
     const token = await issueRefreshToken({
       companyId: params.companyId, userId: params.userId,
-      deviceId: record.deviceId ?? undefined,
+      deviceBinding: record.deviceBinding ?? undefined,
       familyId: record.familyId, rotatedFromId: record.id,
       sessionId: record.sessionId ?? undefined, mfaVerified: record.mfaVerified,
       // Carried, never refreshed: rotation is not an MFA check.
@@ -121,7 +120,6 @@ export async function rotateRefreshToken(params: {
       data: {
         companyId: params.companyId,
         userId: record.userId,
-        deviceId: record.deviceId ?? null,
         eventType: 'refresh_token_reuse',
         severity: 'critical',
         ipAddress: params.ip ?? null,

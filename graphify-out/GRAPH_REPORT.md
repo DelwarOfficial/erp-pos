@@ -1,17 +1,17 @@
 # Graph Report - erp-pos  (2026-12-26)
 
 ## Corpus Check
-- 971 files · ~828,526 words
+- 972 files · ~828,772 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 30 file(s) not represented in the graph (top: .prisma 11, (none) 8, .example 4)
 
 ## Summary
-- 5753 nodes · 21114 edges · 281 communities (239 shown, 42 thin omitted)
+- 5753 nodes · 21113 edges · 282 communities (239 shown, 43 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 267 edges (avg confidence: 0.91)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `0358017e`
+- Built from commit: `3c3d7228`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -31,7 +31,7 @@
 - checks.ts
 - Badge
 - collections.ts
-- crypto/index.ts
+- mfaSetup.ts
 - dueList.ts
 - importProcessor.ts
 - tooltip.tsx
@@ -67,7 +67,7 @@
 - MariaDB backup and restore
 - cumulativeThresholds.test.ts
 - mocks/index.ts
-- systemDb
+- crypto/index.ts
 - devDependencies
 - verify-ui-health.mjs
 - accessApiAuthorization.test.ts
@@ -157,7 +157,7 @@
 - ERP repository inventory
 - tenantScopeAudit.test.ts
 - admin/health/route.ts
-- courierWebhookAuth.test.ts
+- courier/[provider]/route.ts
 - ADR 0002 — RLS via Prisma Client Extension (Sandbox)
 - Relational feature validation — stopped on confirmed failure
 - Audit context — 2026-09-21
@@ -282,6 +282,7 @@
 - §21.8 — Multi-Currency Revaluation
 - §21.9 — Period-End Close Workflow
 - schema.ts
+- seed-risk-demo-data.ts
 
 ## God Nodes (most connected - your core abstractions)
 1. `DomainError` - 604 edges
@@ -311,7 +312,7 @@
 - 3-file cycle: `src/lib/db/transaction.ts -> src/lib/errors/codes.ts -> src/lib/logging/index.ts -> src/lib/db/transaction.ts`
 - 5-file cycle: `src/lib/db/index.ts -> src/lib/db/tenantClient.ts -> src/lib/errors/codes.ts -> src/lib/logging/index.ts -> src/lib/db/transaction.ts -> src/lib/db/index.ts`
 
-## Communities (281 total, 42 thin omitted)
+## Communities (282 total, 43 thin omitted)
 
 ### Community 0 - "readListPage"
 Cohesion: 0.08
@@ -369,9 +370,9 @@ Nodes (152): Applied, CustomerCollectionPage(), collect(), METHODS, Option, Rece
 Cohesion: 0.10
 Nodes (44): openInstallmentsCte(), addDays(), dateFromIso(), daysBetween(), IsoDate, zonedMidnight(), collectionCalendar(), collectionReport() (+36 more)
 
-### Community 15 - "crypto/index.ts"
-Cohesion: 0.20
-Nodes (14): attachSetupSecret(), b64urlDecode(), b64urlEncode(), createSetupState(), MFA_SETUP_TTL_MS, MfaSetupPayload, setupSignKey(), signSetupPayload() (+6 more)
+### Community 15 - "mfaSetup.ts"
+Cohesion: 0.33
+Nodes (10): attachSetupSecret(), b64urlDecode(), b64urlEncode(), createSetupState(), MFA_SETUP_TTL_MS, MfaSetupPayload, setupSignKey(), signSetupPayload() (+2 more)
 
 ### Community 16 - "dueList.ts"
 Cohesion: 0.16
@@ -442,8 +443,8 @@ Cohesion: 0.05
 Nodes (39): closeCashierShift(), CloseShiftInput, openCashierShift(), OpenShiftInput, settleLateOfflineCash(), applyOfflineCommand(), CashSalePayload, OfflineCommandOutcome (+31 more)
 
 ### Community 33 - "workers/index.ts"
-Cohesion: 0.06
-Nodes (50): bullmq, @sentry/node, POST(), FINAL_DELIVERY_STATUSES, mapCourierStatus(), POST(), AuditParams, SecurityEventParams (+42 more)
+Cohesion: 0.07
+Nodes (46): bullmq, ioredis, @sentry/node, POST(), assertProductionSecurityConfig(), getTenantContext(), generateDeliveryId(), generateWebhookSecret() (+38 more)
 
 ### Community 34 - "@playwright/test"
 Cohesion: 0.03
@@ -474,8 +475,8 @@ Cohesion: 0.15
 Nodes (12): postStockCount(), PostStockCountInput, CountedLine, CountWithItems, saveCountedLines(), updateStockCount(), planStockMovement(), StockRowState (+4 more)
 
 ### Community 42 - "productionGuards.ts"
-Cohesion: 0.12
-Nodes (25): @simplewebauthn/server, @simplewebauthn/types, isTemporaryMfaDisabled(), temporaryMfaDisableUntil(), beginRegistration(), finishAuthentication(), finishRegistration(), getOrigin() (+17 more)
+Cohesion: 0.13
+Nodes (24): @simplewebauthn/server, @simplewebauthn/types, beginAuthentication(), beginRegistration(), finishAuthentication(), finishRegistration(), getOrigin(), getRpId() (+16 more)
 
 ### Community 43 - "ERP_Pos_Blueprint_v4.2.md"
 Cohesion: 0.10
@@ -513,9 +514,9 @@ Nodes (24): postExpense(), PostExpenseInput, postExpenseJournal(), PostExpenseRe
 Cohesion: 0.14
 Nodes (11): clearMockCallLog(), getMockCalls(), logCall(), MockCall, mockCallLog, MockCourierProvider, MockEmailProvider, MockPaymentProvider (+3 more)
 
-### Community 53 - "systemDb"
+### Community 53 - "crypto/index.ts"
 Cohesion: 0.06
-Nodes (33): @otplib/preset-default, main(), main(), main(), productData, products, CoaSpec, DEFAULT_COA (+25 more)
+Nodes (34): @otplib/preset-default, main(), main(), main(), CoaSpec, DEFAULT_COA, seedDefaultCoa(), MfaSetupResult (+26 more)
 
 ### Community 54 - "devDependencies"
 Cohesion: 0.13
@@ -587,7 +588,7 @@ Nodes (14): applicableComponents(), applySequence(), ComputedComponentTax, Compu
 
 ### Community 71 - "login/route.ts"
 Cohesion: 0.07
-Nodes (59): ioredis, LoginSchema, POST(), ActivateSchema, POST(), POST(), StepUpSchema, MfaSchema (+51 more)
+Nodes (60): LoginSchema, POST(), ActivateSchema, POST(), POST(), StepUpSchema, MfaSchema, POST() (+52 more)
 
 ### Community 72 - "ref_node_fs"
 Cohesion: 0.08
@@ -642,8 +643,8 @@ Cohesion: 0.12
 Nodes (17): scripts, build, db:generate, db:migrate, db:push, db:reset, dev, lint (+9 more)
 
 ### Community 86 - "stepUpMfa.test.ts"
-Cohesion: 0.07
-Nodes (38): POST(), getAccessCookieName(), getRefreshCookieName(), ACCESS_TOKEN_TTL_MS, getSecret(), issueAccessToken(), REFRESH_TOKEN_TTL_MS, verifyAccessToken() (+30 more)
+Cohesion: 0.06
+Nodes (40): POST(), getAccessCookieName(), getRefreshCookieName(), ACCESS_TOKEN_TTL_MS, getSecret(), issueAccessToken(), REFRESH_TOKEN_TTL_MS, verifyAccessToken() (+32 more)
 
 ### Community 87 - "BkashPaymentProvider"
 Cohesion: 0.18
@@ -865,9 +866,9 @@ Nodes (7): API_ROOT, EXEMPT, Handler, PRINT_ROOT, routeFiles(), SCOPERS, SERVICE
 Cohesion: 0.36
 Nodes (5): GET(), GET(), getRuntimeHealth(), mocks, probes
 
-### Community 143 - "courierWebhookAuth.test.ts"
-Cohesion: 0.31
-Nodes (6): CourierAuthResult, courierEnvKey(), same(), verifyCourierWebhook(), none, now
+### Community 143 - "courier/[provider]/route.ts"
+Cohesion: 0.23
+Nodes (9): FINAL_DELIVERY_STATUSES, mapCourierStatus(), POST(), CourierAuthResult, courierEnvKey(), same(), verifyCourierWebhook(), none (+1 more)
 
 ### Community 144 - "ADR 0002 — RLS via Prisma Client Extension (Sandbox)"
 Cohesion: 0.29
@@ -1272,17 +1273,17 @@ Nodes (3): §21.9 — Period-End Close Workflow, Close Steps, Decision
 ## Knowledge Gaps
 - **2127 isolated node(s):** `$schema`, `style`, `rsc`, `tsx`, `config` (+2122 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2611 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **42 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **43 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `next` connect `codes.ts` to `readListPage`, `providers.ts`, `leads/route.ts`, `runInTenantContext`, `Label`, `apiFetch`, `download/route.ts`, `checks.ts`, `Badge`, `admin/health/route.ts`, `DomainError`, `PostSale.ts`, `package.json`, `Input`, `cashRefundGate.test.ts`, `users.tsx`, `proxy.ts`, `csvImportExport.test.ts`, `app/layout.tsx`, `applyOfflineCommand.ts`, `workers/index.ts`, `@prisma/client`, `cn`, `stock-in/route.ts`, `devices/[id]/route.ts`, `vitest`, `new/page.tsx`, `cumulativeThresholds.test.ts`, `permissionFailClosed.test.ts`, `systemDb`, `catalogueMutation.ts`, `accessApiAuthorization.test.ts`, `dashboard/layout.tsx`, `master/route.ts`, `paymentReversalAccounting.test.ts`, `importCommitIntegrity.test.ts`, `dropdown-menu.tsx`, `payments/route.ts`, `refundCriticalIntegrity.test.ts`, `login/route.ts`, `i18n/index.ts`, `instrumentation.ts`, `sms-preferences/route.ts`, `api/route.ts`, `reminder-policy/route.ts`, `stepUpMfa.test.ts`, `Button`, `credit/page.tsx`, `app/page.tsx`, `sessions.ts`, `generate/route.ts`?**
-  _High betweenness centrality (0.211) - this node is a cross-community bridge._
+- **Why does `next` connect `codes.ts` to `readListPage`, `providers.ts`, `leads/route.ts`, `runInTenantContext`, `Label`, `apiFetch`, `download/route.ts`, `checks.ts`, `Badge`, `admin/health/route.ts`, `courier/[provider]/route.ts`, `DomainError`, `PostSale.ts`, `package.json`, `Input`, `cashRefundGate.test.ts`, `users.tsx`, `proxy.ts`, `csvImportExport.test.ts`, `app/layout.tsx`, `applyOfflineCommand.ts`, `workers/index.ts`, `@prisma/client`, `cn`, `stock-in/route.ts`, `devices/[id]/route.ts`, `vitest`, `new/page.tsx`, `cumulativeThresholds.test.ts`, `permissionFailClosed.test.ts`, `crypto/index.ts`, `catalogueMutation.ts`, `accessApiAuthorization.test.ts`, `dashboard/layout.tsx`, `master/route.ts`, `paymentReversalAccounting.test.ts`, `importCommitIntegrity.test.ts`, `dropdown-menu.tsx`, `payments/route.ts`, `refundCriticalIntegrity.test.ts`, `login/route.ts`, `i18n/index.ts`, `instrumentation.ts`, `sms-preferences/route.ts`, `api/route.ts`, `reminder-policy/route.ts`, `stepUpMfa.test.ts`, `Button`, `credit/page.tsx`, `app/page.tsx`, `sessions.ts`, `generate/route.ts`?**
+  _High betweenness centrality (0.210) - this node is a cross-community bridge._
 - **Why does `withTenant()` connect `DomainError` to `readListPage`, `codes.ts`, `leads/route.ts`, `runInTenantContext`, `Remediation — P0 tier complete (2026-09-23)`, `checks.ts`, `nextDocumentNumber`, `collections.ts`, `ADR 0002 — RLS via Prisma Client Extension (Sandbox)`, `importProcessor.ts`, `Audit context — 2026-09-21`, `PostSale.ts`, `reminders.ts`, `dueReminders.test.ts`, `cashRefundGate.test.ts`, `applyOfflineCommand.ts`, `workers/index.ts`, `@prisma/client`, `Ranked confirmed findings`, `stock-in/route.ts`, `stockCountSave.test.ts`, `ERP_Pos_Blueprint_v4.2.md`, `devices/[id]/route.ts`, `ADR 0001 — Database Roles`, `vitest`, `Gift-card issuance remediation and relational resume`, `collectionFollowThrough.test.ts`, `cumulativeThresholds.test.ts`, `catalogueMutation.ts`, `service.ts`, `payments/route.ts`, `login/route.ts`, `campaigns.ts`, `collectionsOverview.test.ts`, `sms-preferences/route.ts`, `reminder-policy/route.ts`, `postJournalEntry`, `Static review findings`, `Transfer.ts`?**
-  _High betweenness centrality (0.113) - this node is a cross-community bridge._
+  _High betweenness centrality (0.114) - this node is a cross-community bridge._
 - **Why does `DomainError` connect `DomainError` to `readListPage`, `codes.ts`, `leads/route.ts`, `runInTenantContext`, `Loyalty.ts`, `Remediation — P0 tier complete (2026-09-23)`, `§21.1 — Fixed Asset Management`, `download/route.ts`, `reports/index.ts`, `checks.ts`, `nextDocumentNumber`, `admin/health/route.ts`, `collections.ts`, `dueList.ts`, `importProcessor.ts`, `PostSale.ts`, `reminders.ts`, `cashRefundGate.test.ts`, `BankReconciliation.ts`, `outboundUrl.ts`, `credentials.ts`, `applyOfflineCommand.ts`, `loyaltyPointsCoupons.test.ts`, `stock-in/route.ts`, `templateSettings.ts`, `stockCountSave.test.ts`, `saleRequest.ts`, `devices/[id]/route.ts`, `vitest`, `dataSubjectRequests.ts`, `collectionFollowThrough.test.ts`, `cumulativeThresholds.test.ts`, `permissionFailClosed.test.ts`, `catalogueMutation.ts`, `accessApiAuthorization.test.ts`, `service.ts`, `master/route.ts`, `payments/route.ts`, `computeLineTax.ts`, `login/route.ts`, `refundCriticalIntegrity.test.ts`, `i18n/index.ts`, `campaigns.ts`, `collectionsOverview.test.ts`, `sms-preferences/route.ts`, `reminder-policy/route.ts`, `stepUpMfa.test.ts`, `postJournalEntry`, `AssetManagement.ts`, `Transfer.ts`, `sessions.ts`, `tenantClient.ts`, `generate/route.ts`?**
-  _High betweenness centrality (0.093) - this node is a cross-community bridge._
+  _High betweenness centrality (0.094) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `DomainError` (e.g. with `Findings — Phase 2` and `Findings — Phase 3`) actually correct?**
   _`DomainError` has 3 INFERRED edges - model-reasoned connections that need verification._
 - **Are the 2 inferred relationships involving `runInTenantContext()` (e.g. with `CRITICAL` and `4. CONFIRMED CRITICAL — refund record and GL are separately committed — FIXED LOCALLY`) actually correct?**

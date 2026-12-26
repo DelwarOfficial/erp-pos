@@ -243,7 +243,7 @@ export async function POST(req: NextRequest) {
       isGlobal: user.accessScope === 'global' && user.company.code === 'PLATFORM',
       branchIds,
       sessionId,
-      deviceId: deviceBinding(ua),
+      deviceBinding: deviceBinding(ua),
       mfaVerified: false,
     });
 
