@@ -10,6 +10,8 @@ import { DomainError } from '@/lib/errors/codes';
 import { cookies } from 'next/headers';
 import { getAccessCookieName } from './cookieNames';
 import { systemDb } from '@/lib/db';
+import { recordSecurityEvent } from '@/lib/audit';
+import { temporaryMfaDisableUntil } from './temporaryMfaDisable';
 
 /**
  * Actions that require MFA re-verification per §6 rule 2.
@@ -59,6 +61,16 @@ export async function requireMfaForAction(
     claims = await verifyAccessToken(token);
   } catch {
     throw new DomainError('UNAUTHORIZED', 'Invalid or expired token', {}, 401);
+  }
+
+  const temporaryMfaUntil = temporaryMfaDisableUntil();
+  if (temporaryMfaUntil) {
+    await recordSecurityEvent({
+      eventType: 'mfa_bypassed_temp_disable', severity: 'high',
+      metadata: { user_id: claims.sub, expires_at: temporaryMfaUntil.toISOString(), surface: 'step_up', action },
+      companyId: claims.company_id, userId: claims.sub,
+    });
+    return;
   }
 
   const session = await systemDb.refreshToken.findFirst({
