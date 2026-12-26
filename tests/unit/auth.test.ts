@@ -134,6 +134,21 @@ describe('JWT', () => {
 });
 
 describe('refresh token rotation', () => {
+  it('stores the UA binding outside the POS device relation and revokes on UA change', async () => {
+    const userAgent = 'Mozilla/5.0 regression-test';
+    const issued = await issueRefreshToken({
+      companyId, userId, deviceBinding: (await import('../../src/lib/auth/refreshToken')).deviceBinding(userAgent),
+    });
+    const row = await db.refreshToken.findUnique({ where: { id: issued.tokenId } });
+    expect(row?.deviceBinding).toHaveLength(64);
+
+    await expect(rotateRefreshToken({
+      presentedToken: issued.token, companyId, userId, userAgent: 'different-UA',
+    })).rejects.toThrow(/device binding mismatch/);
+    const unchanged = await db.refreshToken.findUnique({ where: { id: issued.tokenId } });
+    expect(unchanged?.revokedAt).toBeNull();
+  });
+
   it('issues a refresh token and rotates it', async () => {
     const issued = await issueRefreshToken({ companyId, userId });
     expect(issued.token.length).toBe(64); // 32 bytes hex

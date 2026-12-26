@@ -613,7 +613,6 @@ model Device {
   company           Company           @relation(fields: [companyId], references: [id], onDelete: Restrict)
   branch            Branch            @relation(fields: [branchId], references: [id])
   registeredByUser  User              @relation("DeviceRegistrant", fields: [registeredBy], references: [id])
-  refreshTokens     RefreshToken[]
   documentLeases    DocumentNumberLease[]
   securityEvents    SecurityEvent[]
   auditLogs         AuditLog[]
@@ -638,7 +637,7 @@ model RefreshToken {
   sessionId     String?  @map("session_id")
   mfaVerified   Boolean  @default(false) @map("mfa_verified")
   mfaVerifiedAt DateTime? @map("mfa_verified_at") // last real MFA check; step-up freshness
-  deviceId      String?  @map("device_id")
+  deviceBinding String?  @map("device_binding")
   expiresAt     DateTime @map("expires_at")
   rotatedFromId String?  @map("rotated_from_id")
   revokedAt     DateTime? @map("revoked_at")
@@ -647,14 +646,13 @@ model RefreshToken {
 
   company     Company    @relation(fields: [companyId], references: [id], onDelete: Restrict)
   user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  device      Device?    @relation(fields: [deviceId], references: [id])
   rotatedFrom RefreshToken? @relation("RefreshTokenRotation", fields: [rotatedFromId], references: [id])
   rotatedTo   RefreshToken[] @relation("RefreshTokenRotation")
 
   @@index([companyId])
   @@index([userId])
   @@index([familyId])
-  @@index([deviceId])
+  @@index([deviceBinding])
   @@index([expiresAt])
   @@index([revokedAt])
   @@map("refresh_tokens")

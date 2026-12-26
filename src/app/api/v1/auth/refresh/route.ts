@@ -48,7 +48,6 @@ export async function POST(req: NextRequest) {
       presentedToken: cookie,
       companyId: record.companyId,
       userId: record.userId,
-      deviceId: deviceBinding(ua),
       ip,
       userAgent: ua,
     });

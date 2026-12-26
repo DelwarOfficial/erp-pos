@@ -47,7 +47,7 @@ export async function setAuthCookies(params: {
   isGlobal: boolean;
   branchIds: string[];
   familyId?: string;
-  deviceId?: string;
+  deviceBinding?: string;
   sessionId: string;
   mfaVerified: boolean;
   /** Token already issued atomically by refresh rotation; do not issue a sibling. */
@@ -57,7 +57,7 @@ export async function setAuthCookies(params: {
 }): Promise<CookieAuthResult> {
   const refreshToken = params.rotatedRefreshToken ?? await issueRefreshToken({
     companyId: params.companyId, userId: params.userId,
-    deviceId: params.deviceId, familyId: params.familyId,
+    deviceBinding: params.deviceBinding, familyId: params.familyId,
     sessionId: params.sessionId, mfaVerified: params.mfaVerified,
   });
   const accessClaims: AccessClaims = {
