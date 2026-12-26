@@ -25,6 +25,8 @@
 // failing so an operator fixes the configuration in one pass.
 
 import { createHash } from 'node:crypto';
+import { temporaryMfaDisableUntil } from '@/lib/auth/temporaryMfaDisable';
+import { logger } from '@/lib/logging';
 
 type Env = Record<string, string | undefined>;
 
@@ -196,6 +198,8 @@ export function productionSecurityProblems(env: Env): string[] {
 
 /** Throws, listing every problem, if production security configuration is unsafe. */
 export function assertProductionSecurityConfig(env: Env = process.env): void {
+  const mfaUntil = temporaryMfaDisableUntil(env);
+  if (mfaUntil) logger.warn('!!! MFA TEMPORARILY DISABLED FOR ALL USERS !!!', { expires_at: mfaUntil.toISOString(), control: 'MFA_DISABLED_UNTIL' });
   const problems = productionSecurityProblems(env);
   if (problems.length > 0) {
     throw new Error(

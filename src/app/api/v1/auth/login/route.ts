@@ -18,6 +18,7 @@ import { checkDistributedRateLimit, unavailableError } from '@/lib/auth/distribu
 import { DEFAULT_LOGIN_LIMIT } from '@/lib/auth/rateLimiter';
 import { revokeUserSessions } from '@/lib/auth/refreshToken';
 import { deviceBinding } from '@/lib/auth/refreshToken';
+import { temporaryMfaDisableUntil } from '@/lib/auth/temporaryMfaDisable';
 
 const LoginSchema = z.object({
   email: z.string().email().max(150),
@@ -160,6 +161,8 @@ export async function POST(req: NextRequest) {
           || ur.role.permissions.some(item => ['user.create', 'user.update', 'user.deactivate', 'user.reset_password',
             'role.create', 'role.update', 'role.assign'].includes(item.permission.code));
       });
+    const temporaryMfaUntil = temporaryMfaDisableUntil();
+    const temporaryMfaDisabled = temporaryMfaUntil !== null;
 
     // Sandbox bypass: in development mode or when E2E_TESTING is set, allow
     // privileged users without MFA. Production strictly enforces MFA per §6 rule 2.
@@ -170,7 +173,7 @@ export async function POST(req: NextRequest) {
     const e2eBypassAllowed = process.env.E2E_TESTING === 'true'
       && (process.env.NODE_ENV !== 'production' || insecureTestModeAcknowledged(process.env));
     const isSandboxBypass = (process.env.NODE_ENV === 'development' || e2eBypassAllowed) && !user.mfaEnabled;
-    if (hasPrivilegedRole && !user.mfaEnabled && (!isSandboxBypass || awaitingActivation)) {
+    if (hasPrivilegedRole && !user.mfaEnabled && !temporaryMfaDisabled && (!isSandboxBypass || awaitingActivation)) {
       // Bootstrap path: password is valid but MFA was never enrolled. Issue a
       // short-lived, HMAC-bound enrollment state (NOT a session) and direct
       // the client to the setup flow. MFA remains mandatory — this is the only
@@ -190,6 +193,14 @@ export async function POST(req: NextRequest) {
       return setupResponse;
     }
 
+    if (temporaryMfaDisabled) {
+      await recordSecurityEvent({
+        eventType: 'mfa_bypassed_temp_disable', severity: 'high',
+        metadata: { user_id: user.id, expires_at: temporaryMfaUntil.toISOString(), surface: 'login' },
+        companyId: user.companyId, userId: user.id, ip, userAgent: ua,
+      });
+    }
+
     // Awaiting activation: nothing past MFA enrolment is available yet.
     if (awaitingActivation) {
       throw new DomainError('COMPANY_SUSPENDED',
@@ -198,7 +209,7 @@ export async function POST(req: NextRequest) {
     }
 
     // If MFA enabled, set pending cookie and require verification
-    if (user.mfaEnabled && user.mfaSecretCiphertext) {
+    if (user.mfaEnabled && user.mfaSecretCiphertext && !temporaryMfaDisabled) {
       const familyId = randomUUID();
       await setMfaPendingCookie({
         userId: user.id,
